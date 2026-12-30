@@ -1,0 +1,80 @@
+# --- Industrial Docker Template for Next.js (Standalone) ---
+
+FROM node:20-slim AS base
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable
+
+# 1. Install dependencies only when needed
+FROM base AS deps
+WORKDIR /app
+COPY package.json pnpm-lock.yaml .npmrc pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+
+# 2. Rebuild the source code only when necessary
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+# NEXT_PUBLIC_* values are inlined into the bundle at build time.
+ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_IMAGE_BASE_URL
+ARG NEXT_PUBLIC_IS_WHITE_LABEL
+ARG NEXT_PUBLIC_BRAND_NAME
+ARG NEXT_PUBLIC_BRAND_PRODUCT_NAME
+ARG NEXT_PUBLIC_BRAND_TAGLINE
+ARG NEXT_PUBLIC_COMPANY_NAME
+ARG NEXT_PUBLIC_COMPANY_LEGAL_NAME
+ARG NEXT_PUBLIC_BRAND_DOMAIN
+ARG NEXT_PUBLIC_APP_URL
+ARG NEXT_PUBLIC_SUPPORT_EMAIL
+ARG NEXT_PUBLIC_BRAND_SYMBOL
+ARG NEXT_PUBLIC_BRAND_LOGO
+ARG NEXT_PUBLIC_BRAND_LOGO_WHITE
+ARG NEXT_PUBLIC_APP_SHORT_NAME
+ARG NEXT_PUBLIC_PAGE_TITLE_SUFFIX
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
+    NEXT_PUBLIC_IMAGE_BASE_URL=$NEXT_PUBLIC_IMAGE_BASE_URL \
+    NEXT_PUBLIC_IS_WHITE_LABEL=$NEXT_PUBLIC_IS_WHITE_LABEL \
+    NEXT_PUBLIC_BRAND_NAME=$NEXT_PUBLIC_BRAND_NAME \
+    NEXT_PUBLIC_BRAND_PRODUCT_NAME=$NEXT_PUBLIC_BRAND_PRODUCT_NAME \
+    NEXT_PUBLIC_BRAND_TAGLINE=$NEXT_PUBLIC_BRAND_TAGLINE \
+    NEXT_PUBLIC_COMPANY_NAME=$NEXT_PUBLIC_COMPANY_NAME \
+    NEXT_PUBLIC_COMPANY_LEGAL_NAME=$NEXT_PUBLIC_COMPANY_LEGAL_NAME \
+    NEXT_PUBLIC_BRAND_DOMAIN=$NEXT_PUBLIC_BRAND_DOMAIN \
+    NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
+    NEXT_PUBLIC_SUPPORT_EMAIL=$NEXT_PUBLIC_SUPPORT_EMAIL \
+    NEXT_PUBLIC_BRAND_SYMBOL=$NEXT_PUBLIC_BRAND_SYMBOL \
+    NEXT_PUBLIC_BRAND_LOGO=$NEXT_PUBLIC_BRAND_LOGO \
+    NEXT_PUBLIC_BRAND_LOGO_WHITE=$NEXT_PUBLIC_BRAND_LOGO_WHITE \
+    NEXT_PUBLIC_APP_SHORT_NAME=$NEXT_PUBLIC_APP_SHORT_NAME \
+    NEXT_PUBLIC_PAGE_TITLE_SUFFIX=$NEXT_PUBLIC_PAGE_TITLE_SUFFIX
+# We disable telemetry during the build
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm build
+
+# 3. Production image, copy all the files and run next
+FROM base AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV TZ=Asia/Colombo
+
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nextjs
+
+COPY --from=builder /app/public ./public
+
+# Automatically leverage output traces to reduce image size
+# https://nextjs.org/docs/advanced-features/output-file-tracing
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
+
+EXPOSE 3000
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+
+CMD ["node", "server.js"]

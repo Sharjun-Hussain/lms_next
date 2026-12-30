@@ -1,0 +1,59 @@
+# LMS Web App — VPS Docker Compose (behind Traefik)
+#
+# Shares the external `traefik` network with `backend/docker-compose.yml`:
+#   - Traefik routes `/api/v1`, `/socket.io`, and `/uploads` -> API service (priority 100)
+#   - Traefik routes everything else (including `/api/auth/*`) -> `lms_web:3000` (priority 10)
+#
+# Deploy on the VPS (after DNS points the domain to the server and .env is filled):
+#   docker compose --env-file .env -f docker-compose.codesk.yml up --build -d
+
+services:
+  lms_web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: https://${LMS_DOMAIN:-app.example.com}/api/v1
+        NEXT_PUBLIC_IMAGE_BASE_URL: ${NEXT_PUBLIC_IMAGE_BASE_URL:-https://${LMS_DOMAIN:-app.example.com}}
+        NEXT_PUBLIC_IS_WHITE_LABEL: ${NEXT_PUBLIC_IS_WHITE_LABEL:-false}
+        NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-LMS}
+        NEXT_PUBLIC_BRAND_PRODUCT_NAME: ${NEXT_PUBLIC_BRAND_PRODUCT_NAME:-LMS}
+        NEXT_PUBLIC_BRAND_TAGLINE: ${NEXT_PUBLIC_BRAND_TAGLINE:-Learning made measurable.}
+        NEXT_PUBLIC_COMPANY_NAME: ${NEXT_PUBLIC_COMPANY_NAME:-}
+        NEXT_PUBLIC_COMPANY_LEGAL_NAME: ${NEXT_PUBLIC_COMPANY_LEGAL_NAME:-}
+        NEXT_PUBLIC_BRAND_DOMAIN: ${NEXT_PUBLIC_BRAND_DOMAIN:-}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://${LMS_DOMAIN:-app.example.com}}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+        NEXT_PUBLIC_BRAND_SYMBOL: ${NEXT_PUBLIC_BRAND_SYMBOL:-/logo.svg}
+        NEXT_PUBLIC_BRAND_LOGO: ${NEXT_PUBLIC_BRAND_LOGO:-/logo.svg}
+        NEXT_PUBLIC_BRAND_LOGO_WHITE: ${NEXT_PUBLIC_BRAND_LOGO_WHITE:-/logo.svg}
+        NEXT_PUBLIC_APP_SHORT_NAME: ${NEXT_PUBLIC_APP_SHORT_NAME:-LMS}
+        NEXT_PUBLIC_PAGE_TITLE_SUFFIX: ${NEXT_PUBLIC_PAGE_TITLE_SUFFIX:-LMS}
+    container_name: lms_web
+    restart: always
+    env_file:
+      - .env
+    environment:
+      - TZ=Asia/Colombo
+      - NEXTAUTH_URL=https://${LMS_DOMAIN:-app.example.com}
+      - NEXT_PUBLIC_API_BASE_URL=https://${LMS_DOMAIN:-app.example.com}/api/v1
+      # Server-side Next.js calls (NextAuth, SSR preload) talk directly to the
+      # API over the shared Docker network: faster, no hairpin NAT, and
+      # preserves real client IPs via X-Client-IP.
+      - API_INTERNAL_URL=${API_INTERNAL_URL:-http://lms_api:5000/api/v1}
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.lms-web.rule=Host(`${LMS_DOMAIN:-app.example.com}`)"
+      - "traefik.http.routers.lms-web.entrypoints=websecure"
+      - "traefik.http.routers.lms-web.tls.certresolver=le"
+      # Lower than the backend API router (priority=100) so /api/v1, /socket.io
+      # and /uploads hit the API while everything else (including /api/auth/*)
+      # hits this Next.js container.
+      - "traefik.http.routers.lms-web.priority=10"
+      - "traefik.http.services.lms-web.loadbalancer.server.port=3000"
+
+networks:
+  traefik:
+    external: true

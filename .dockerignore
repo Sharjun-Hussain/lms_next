@@ -1,0 +1,45 @@
+node_modules
+npm-debug.log
+pnpm-debug.log
+yarn-debug.log
+yarn-error.log
+
+# Docker
+.dockerignore
+Dockerfile
+docker-compose.yml
+docker-compose*.yml
+
+# Environment
+.env
+.env.local
+.env.production
+.env.docker
+.env.codesk
+.env.codesk.example
+
+# Output
+.next
+out
+build
+coverage
+
+# Logs
+logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Repository
+.git
+.gitignore
+.github
+.vscode
+
+# Project specific
+public/sw.js
+public/workbox-*.js
+public/worker-*.js
+public/fallback-*.js

@@ -1,0 +1,144 @@
+/* Extracted from UserWorkspaceMenu / workspace-menu.module.css
+   Shared across all LMS pages for cohesive CoDesk motion, rhythm, and depth. */
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  background: #130c2e;
+}
+
+.triLine {
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    #6a2ff0 0 33.4%,
+    #ef2fb8 33.4% 66.7%,
+    #ff8a1a 66.7%
+  );
+}
+
+.slat {
+  position: absolute;
+  inset-block: -18px;
+  left: 0;
+  width: 68px;
+  background: var(--slat);
+  opacity: 0.92;
+  transform: translateX(-280px) skewX(-28deg);
+  pointer-events: none;
+}
+
+.card {
+  transition:
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, #6a2ff0 45%, transparent);
+  box-shadow: 0 12px 30px -14px color-mix(in srgb, #6a2ff0 28%, transparent);
+}
+
+:global(.dark) .card:hover {
+  border-color: color-mix(in srgb, #a47bff 55%, transparent);
+  box-shadow: 0 12px 30px -14px color-mix(in srgb, #000 55%, transparent);
+}
+
+.interactive:hover {
+  transform: translateY(-2px);
+}
+
+.iconTile {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.iconTile svg,
+.iconTile svg > * {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slat {
+    animation: sweep 1.05s cubic-bezier(0.45, 0.05, 0.3, 1)
+      calc(0.06s + var(--i, 0) * 0.06s) both;
+  }
+
+  .in {
+    animation: rise 0.38s cubic-bezier(0.22, 1, 0.36, 1)
+      calc(0.04s + var(--i, 0) * 0.04s) both;
+  }
+
+  .card:hover .iconTile,
+  .trigger:hover .iconTile {
+    animation: pop 0.45s cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  .card:hover .gear svg,
+  .trigger:hover .gear svg {
+    animation: turn 0.7s cubic-bezier(0.34, 1.3, 0.5, 1);
+  }
+
+  .card:hover .hop svg > :first-child {
+    animation: hop 0.55s cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+
+  .card:hover .swing svg {
+    transform-origin: 50% 10%;
+    animation: swing 0.7s ease-in-out;
+  }
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(1200px) skewX(-28deg);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes hop {
+  40% {
+    transform: translateY(-4px);
+  }
+  75% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(120deg);
+  }
+}
+
+@keyframes swing {
+  20% {
+    transform: rotate(12deg);
+  }
+  45% {
+    transform: rotate(-9deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+}
+

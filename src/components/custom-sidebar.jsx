@@ -1,0 +1,489 @@
+"use client";
+
+import {
+  Award,
+  BarChart3,
+  BookOpen,
+  CalendarDays,
+  GraduationCap,
+  KanbanSquare,
+  LayoutDashboard,
+  Menu,
+  MessageSquare,
+  Receipt,
+  Settings,
+  Shield,
+  Store,
+  UserCog,
+  UserPlus,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { useEffect, useRef, useState } from "react";
+import css from "@/components/navigation/sidebar.module.css";
+import {
+  AccountFace,
+  AccountMenuContent,
+} from "@/components/navigation/UserWorkspaceMenu";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { BRAND } from "@/config/brand";
+import { usePermission } from "@/hooks/use-permission";
+import { cn } from "@/lib/utils";
+import { usePageListStore } from "@/store/usePageListStore";
+
+// Signature CoDesk accent matching the profile dropdown.
+const HERE = "bg-[#6a2ff0] text-white shadow-sm shadow-[#6a2ff0]/25";
+const HERE_SOFT =
+  "bg-[#6a2ff0]/10 text-[#6a2ff0] dark:bg-[#a47bff]/15 dark:text-[#c3a6ff]";
+
+/** "OPERATIONS" reads better as "Operations". */
+const groupName = (name) =>
+  name === name.toUpperCase()
+    ? name.charAt(0) + name.slice(1).toLowerCase()
+    : name;
+
+export function CustomSidebar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data: session } = useSession();
+  const { hasPermission, hasAnyPermission } = usePermission();
+
+  const [activeCategory, setActiveCategory] = useState(null);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  const sidebarRef = useRef(null);
+
+  const user = {
+    name: session?.user?.name || "User",
+    email: session?.user?.email || "user@example.com",
+    avatar: session?.user?.image,
+    organizationName: session?.user?.organization?.name || BRAND.name,
+    branchName: session?.user?.roles?.[0] || "",
+  };
+
+  const sidebarData = {
+    primary: [
+      {
+        title: "Dashboard",
+        url: "/dashboard",
+        icon: LayoutDashboard,
+        requiredPermission: null,
+      },
+      {
+        title: "Leads",
+        url: "/leads",
+        icon: UserPlus,
+        requiredPermission: "leads:view",
+      },
+      {
+        title: "Pipeline",
+        url: "/pipeline",
+        icon: KanbanSquare,
+        requiredPermission: "leads:view",
+      },
+      {
+        title: "Inbox",
+        url: "/communications",
+        icon: MessageSquare,
+        requiredPermission: "communications:view",
+      },
+      {
+        title: "Students",
+        url: "/students",
+        icon: GraduationCap,
+        requiredPermission: "students:view",
+      },
+      {
+        title: "Academics",
+        url: "/academics",
+        icon: BookOpen,
+        requiredPermission: ["programs:view", "courses:view", "batches:view"],
+      },
+      {
+        title: "Fees",
+        url: "/fees",
+        icon: Receipt,
+        requiredPermission: "fees:view",
+      },
+      {
+        title: "Exams",
+        url: "/exams",
+        icon: CalendarDays,
+        requiredPermission: "exams:view",
+      },
+      {
+        title: "Certificates",
+        url: "/certificates",
+        icon: Award,
+        requiredPermission: "certificates:view",
+      },
+      {
+        title: "Reports",
+        url: "/reports",
+        icon: BarChart3,
+        requiredPermission: "reports:view",
+      },
+      {
+        title: "Users",
+        url: "/users",
+        icon: UserCog,
+        requiredPermission: "users:view",
+      },
+      {
+        title: "Roles",
+        url: "/roles",
+        icon: Shield,
+        requiredPermission: "roles:view",
+      },
+      {
+        title: "Settings",
+        url: "/settings",
+        icon: Settings,
+        requiredPermission: null,
+      },
+    ],
+  };
+
+  const filterItems = (items) =>
+    items
+      .map((item) => {
+        if (item.items) {
+          const filteredSubItems = item.items.filter((subItem) => {
+            if (!subItem.requiredPermission) return true;
+            if (Array.isArray(subItem.requiredPermission)) {
+              return hasAnyPermission(subItem.requiredPermission);
+            }
+            return hasPermission(subItem.requiredPermission);
+          });
+          if (filteredSubItems.length === 0) return { ...item, items: null };
+          return { ...item, items: filteredSubItems };
+        }
+
+        if (!item.requiredPermission) return item;
+        if (Array.isArray(item.requiredPermission)) {
+          return hasAnyPermission(item.requiredPermission) ? item : null;
+        }
+        return hasPermission(item.requiredPermission) ? item : null;
+      })
+      .filter(Boolean);
+
+  const filteredPrimary = filterItems(sidebarData.primary);
+
+  // The search in the topbar offers exactly these pages.
+  const setPageList = usePageListStore((state) => state.setSections);
+  const pageList = filteredPrimary.map(({ title, url, icon, items }) => ({
+    title,
+    items: (items || [{ title, url, icon }])
+      .filter((item) => item.url)
+      .map((item) => ({ title: item.title, url: item.url, icon: item.icon })),
+  }));
+  const pageListKey = JSON.stringify(pageList);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the list
+  useEffect(() => setPageList(pageList), [pageListKey, setPageList]);
+
+  const handleCategoryClick = (category) => {
+    if (category.items) {
+      if (activeCategory?.title === category.title) {
+        setIsPanelOpen(!isPanelOpen);
+      } else {
+        setActiveCategory(category);
+        setIsPanelOpen(true);
+      }
+    } else {
+      setIsPanelOpen(false);
+      setActiveCategory(category);
+      if (category.url) {
+        router.push(category.url);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (sidebarRef.current && !sidebarRef.current.contains(event.target)) {
+        setIsPanelOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const handleExternalToggle = () => {
+      setIsMobileSidebarOpen((prev) => !prev);
+    };
+    window.addEventListener("toggleMobileSidebar", handleExternalToggle);
+    return () =>
+      window.removeEventListener("toggleMobileSidebar", handleExternalToggle);
+  }, []);
+
+  // The one page of the whole menu that fits the address best.
+  const baseOf = (item) => item.url.split("?")[0];
+  const fits = (base) => pathname === base || pathname.startsWith(`${base}/`);
+  const basesOf = (item) => [item, ...(item.items || [])].map(baseOf);
+  const bestMatch =
+    filteredPrimary
+      .flatMap(basesOf)
+      .filter(fits)
+      .sort((a, b) => b.length - a.length)[0] || "";
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={isMobileSidebarOpen ? "Close menu" : "Open menu"}
+        onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+        className="md:hidden fixed bottom-6 right-6 z-100 p-4 rounded-full bg-[#6a2ff0] text-white shadow-xl shadow-[#6a2ff0]/30 hover:scale-105 active:scale-95 transition-transform"
+      >
+        {isMobileSidebarOpen ? (
+          <X className="size-6" />
+        ) : (
+          <Menu className="size-6" />
+        )}
+      </button>
+
+      {isMobileSidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          className="md:hidden fixed inset-0 bg-background/80 backdrop-blur-sm z-40"
+          onClick={() => {
+            setIsMobileSidebarOpen(false);
+            setIsPanelOpen(false);
+          }}
+        />
+      )}
+
+      <div
+        ref={sidebarRef}
+        className={cn(
+          "flex h-screen fixed md:sticky top-0 z-50 gap-0 transition-transform duration-500 ease-[cubic-bezier(0.2,0,0,1)] group/sidebar overflow-visible shadow-2xl md:shadow-none",
+          isMobileSidebarOpen
+            ? "translate-x-0"
+            : "-translate-x-full md:translate-x-0",
+        )}
+      >
+        <aside
+          id="sidebar-main"
+          className="flex flex-col items-center py-6 bg-(--sidebar-bg-custom) border-r border-sidebar-border/40 z-50 relative pointer-events-auto shrink-0 transition-all duration-500 ease-in-out w-24"
+        >
+          <div className="mb-6 flex shrink-0 px-4">
+            <img src={BRAND.symbol} alt={BRAND.name} className="h-auto w-12" />
+          </div>
+
+          <nav
+            aria-label="Main menu"
+            className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto thin-scrollbar"
+          >
+            {filteredPrimary.map((item) => {
+              const isActive =
+                bestMatch !== "" && basesOf(item).includes(bestMatch);
+              const isSelected =
+                isPanelOpen && activeCategory?.title === item.title;
+
+              return (
+                <TooltipProvider key={item.title} delayDuration={0}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        onClick={() => handleCategoryClick(item)}
+                        type="button"
+                        aria-label={item.title}
+                        aria-current={isActive ? "true" : undefined}
+                        aria-expanded={item.items ? isSelected : undefined}
+                        className={cn(
+                          css.hot,
+                          "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 py-2 outline-none",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex size-10 items-center justify-center rounded-xl transition-all duration-200 group-focus-visible:ring-2 group-focus-visible:ring-[#6a2ff0]",
+                            isActive
+                              ? HERE
+                              : isSelected
+                                ? "bg-foreground/10 text-foreground"
+                                : "text-foreground/65 group-hover:bg-[#6a2ff0]/10 group-hover:text-[#6a2ff0] dark:group-hover:bg-[#a47bff]/15 dark:group-hover:text-[#c3a6ff]",
+                          )}
+                        >
+                          <item.icon
+                            className="size-[22px]"
+                            strokeWidth={1.75}
+                          />
+                        </span>
+                        <span
+                          className={cn(
+                            "max-w-full truncate px-1 text-xs leading-4 transition-colors",
+                            isActive || isSelected
+                              ? "font-medium text-foreground"
+                              : "text-foreground/70 group-hover:text-foreground",
+                          )}
+                        >
+                          {item.title}
+                        </span>
+                      </button>
+                    </TooltipTrigger>
+                  </Tooltip>
+                </TooltipProvider>
+              );
+            })}
+          </nav>
+
+          <div className="mt-auto shrink-0 px-2 pt-4 pb-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Your account"
+                  className="cursor-pointer rounded-full outline-none ring-offset-2 ring-offset-background transition-shadow hover:ring-2 hover:ring-[#6a2ff0]/50 focus-visible:ring-2 focus-visible:ring-[#6a2ff0] data-[state=open]:ring-2 data-[state=open]:ring-[#6a2ff0]"
+                >
+                  <AccountFace className="size-10 text-sm" />
+                </button>
+              </DropdownMenuTrigger>
+              <AccountMenuContent side="right" sideOffset={20} />
+            </DropdownMenu>
+          </div>
+        </aside>
+
+        {/* Sidebar Panel */}
+        <div
+          className={cn(
+            "h-full bg-background transition-all duration-500 ease-[cubic-bezier(0.2,0,0,1)] z-40 overflow-hidden border-l border-border shrink-0",
+            isPanelOpen
+              ? "w-64 opacity-100 pl-0 shadow-xl"
+              : "w-0 opacity-0 pl-0",
+          )}
+        >
+          <div className="flex flex-col h-full py-6 px-5 w-64">
+            <div className="mb-5 flex items-center gap-3">
+              {activeCategory?.icon && (
+                <span
+                  key={activeCategory.title}
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-xl animate-in zoom-in-75 duration-300 motion-reduce:animate-none",
+                    HERE_SOFT,
+                  )}
+                >
+                  <activeCategory.icon className="size-5" strokeWidth={1.75} />
+                </span>
+              )}
+              <h2 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-foreground">
+                {activeCategory?.title}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close this menu"
+                onClick={() => setIsPanelOpen(false)}
+                className="cursor-pointer p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto thin-scrollbar pr-1 -mx-2 px-2">
+              <div className="space-y-4">
+                {(() => {
+                  // Group the items
+                  const groupedItems = (activeCategory?.items || []).reduce(
+                    (acc, sub) => {
+                      const groupName = sub.group || "UNGROUPED";
+                      if (!acc[groupName]) acc[groupName] = [];
+                      acc[groupName].push(sub);
+                      return acc;
+                    },
+                    {},
+                  );
+
+                  let globalIndex = 0;
+                  return Object.entries(groupedItems).map(([group, items]) => (
+                    <div key={group} className="flex flex-col gap-1">
+                      {group !== "UNGROUPED" && (
+                        <h3 className="px-3 pb-1 pt-2 text-[13px] font-normal text-muted-foreground">
+                          {groupName(group)}
+                        </h3>
+                      )}
+                      {items.map((sub) => {
+                        const idx = globalIndex++;
+                        const subUrlBase = sub.url.split("?")[0];
+                        const isActive =
+                          subUrlBase === bestMatch &&
+                          (pathname === subUrlBase ||
+                            pathname.startsWith(`${subUrlBase}/`));
+
+                        return (
+                          <Link
+                            key={sub.title}
+                            href={sub.url}
+                            onClick={() => {
+                              if (window.innerWidth < 1024)
+                                setIsPanelOpen(false);
+                            }}
+                            aria-current={isActive ? "page" : undefined}
+                            className={cn(
+                              css.hot,
+                              "group flex h-10 items-center gap-3 rounded-xl px-1.5 text-sm outline-none transition-colors animate-in fade-in slide-in-from-left-2 duration-300 motion-reduce:animate-none focus-visible:ring-2 focus-visible:ring-emerald-600",
+                              isActive
+                                ? cn(HERE_SOFT, "font-medium")
+                                : "text-foreground hover:bg-foreground/[0.04]",
+                            )}
+                            style={{
+                              animationFillMode: "both",
+                              animationDelay: `${Math.min(idx, 10) * 25}ms`,
+                            }}
+                          >
+                            {sub.icon && (
+                              <span
+                                className={cn(
+                                  "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+                                  isActive
+                                    ? "text-current"
+                                    : "text-foreground/65 group-hover:text-foreground",
+                                )}
+                              >
+                                <sub.icon className="size-4" />
+                              </span>
+                            )}
+                            <span className="truncate">{sub.title}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ));
+                })()}
+              </div>
+            </div>
+
+            {/* Institute Branding */}
+            <div className="mt-auto flex items-center gap-3 border-t border-border pt-4">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70">
+                <Store className="size-[18px]" />
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="truncate text-sm font-medium text-foreground">
+                  {user.organizationName}
+                </span>
+                {user.branchName && (
+                  <span className="truncate text-[13px] text-muted-foreground">
+                    {user.branchName}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
