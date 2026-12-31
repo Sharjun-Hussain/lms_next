@@ -1,367 +1,196 @@
 /*
- * Only `transform` and `opacity` are animated so the compositor can keep the
- * loader moving while the main thread hydrates the app.
+ * Minimal LMS Splash Loader with violet rising-curtain transition.
+ * Only `transform` and `opacity` are animated for smooth hydration.
  */
 
 .root {
-  --paper: #f5f4f8;
-  --violet: #6a04f5;
-  --ember: #ff6348;
+  --bg: #f7f5fc;
+  --ink: #130c2e;
+  --muted: #5a5275;
+  --track: rgba(106, 47, 240, 0.14);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-doors: cubic-bezier(0.76, 0, 0.18, 1);
-  /* Horizontal offset of the mark's diagonal cut at the screen edges. */
-  --cut: 31.75cqh;
+  --ease-curtain: cubic-bezier(0.76, 0, 0.18, 1);
 
   position: fixed;
   inset: 0;
   z-index: 9998;
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  container-type: size;
-  color: var(--foreground);
+  color: var(--ink);
 }
 
 [class~="dark"] .root {
-  --paper: #0b0a10;
+  --bg: #0b0817;
+  --ink: #f4f1ff;
+  --muted: #a79dcb;
+  --track: rgba(164, 123, 255, 0.18);
 }
 
-.defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
+/* ---- Curtain backdrop & violet exit trail ---- */
 
-/* ---- Background doors ---- */
-
-.panel,
-.trail {
+.curtainTrail {
   position: absolute;
   inset: 0;
-  background: var(--paper);
-}
-
-.left {
-  clip-path: polygon(
-    0 0,
-    calc(50% + var(--cut) + 1px) 0,
-    calc(50% - var(--cut) + 1px) 100%,
-    0 100%
-  );
-}
-
-.right {
-  clip-path: polygon(
-    calc(50% + var(--cut)) 0,
-    100% 0,
-    100% 100%,
-    calc(50% - var(--cut)) 100%
-  );
-}
-
-.trail.left {
-  background: linear-gradient(160deg, #b10cf8, var(--violet) 50%, #2a0a9c);
-}
-
-.trail.right {
-  background: linear-gradient(200deg, #ffb02e, var(--ember) 45%, #c4146e);
-}
-
-/* ---- 3D object ---- */
-
-.stage {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  perspective: 1100px;
-  animation: splash-appear 0.35s ease-out both;
-}
-
-.enter,
-.sway,
-.partLeft,
-.partRight,
-.arrow {
-  transform-style: preserve-3d;
-}
-
-.enter {
-  width: min(66cqw, 72cqh, 520px);
-  aspect-ratio: 976 / 628;
-  animation: splash-enter 1.3s var(--ease-out) both;
-}
-
-.sway,
-.partLeft,
-.partRight,
-.arrow {
-  position: absolute;
-  inset: 0;
-}
-
-.sway {
-  animation: splash-sway 3.2s ease-in-out infinite alternate;
-}
-
-.partLeft {
-  animation: splash-join-left 1.1s var(--ease-out) both;
-}
-
-.partRight {
-  animation: splash-join-right 1.1s var(--ease-out) both;
-}
-
-/* Scale from the tail of the ribbon so it never leaves the C. */
-.arrow {
-  transform-origin: 15.4% 88%;
-  animation: splash-arrow 0.8s cubic-bezier(0.34, 1.35, 0.64, 1) 0.35s both;
-}
-
-.slice {
-  position: absolute;
-  inset: 0;
-}
-
-svg.slice,
-.slice svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.shine {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  mask-size: 100% 100%;
-}
-
-.shine span {
-  position: absolute;
-  inset: -20% auto -20% 0;
-  width: 38%;
   background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.5) 50%,
-    transparent
+    180deg,
+    #130c2e 0%,
+    #4322b0 38%,
+    #6a2ff0 72%,
+    #a47bff 100%
   );
-  animation: splash-shine 3.2s cubic-bezier(0.5, 0, 0.3, 1) 0.5s infinite both;
 }
 
-.shadow {
+.curtain {
   position: absolute;
-  top: calc(50% + min(27cqw, 30cqh, 215px));
-  left: 50%;
-  width: min(62cqw, 68cqh, 490px);
-  height: 46px;
-  margin-left: calc(min(62cqw, 68cqh, 490px) / -2);
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    rgba(40, 8, 90, 0.3),
-    rgba(40, 8, 90, 0.1) 55%,
-    transparent
-  );
-  animation: splash-shadow 1.3s var(--ease-out) both;
+  inset: 0;
+  background: var(--bg);
 }
 
-[class~="dark"] .shadow {
-  background: radial-gradient(
-    closest-side,
-    rgba(150, 50, 255, 0.28),
-    rgba(150, 50, 255, 0.08) 55%,
-    transparent
-  );
-}
+/* ---- Centered minimal stack ---- */
 
-/* ---- Caption ---- */
-
-.caption {
-  position: absolute;
-  right: clamp(20px, 3cqw, 44px);
-  bottom: clamp(24px, 4cqh, 40px);
-  left: clamp(20px, 3cqw, 44px);
+.content {
+  position: relative;
+  z-index: 2;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+  animation: lms-content-in 0.5s var(--ease-out) both;
 }
 
-.title,
-.text {
+.logo {
   display: block;
-  overflow: hidden;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  animation: lms-logo-in 0.55s var(--ease-out) both;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
 }
 
 .title {
-  font-size: clamp(26px, 3.4cqw, 48px);
+  display: block;
+  overflow: hidden;
+  font-size: clamp(22px, 2.6vw, 28px);
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.035em;
-  white-space: nowrap;
+  letter-spacing: -0.03em;
 }
 
-.text {
-  padding-bottom: 0.4em;
-  font-size: 14px;
-  font-weight: 500;
-  text-align: right;
-  color: var(--muted-foreground);
-}
-
-.title span,
-.text span {
+.title span {
   display: block;
-  animation: splash-line 0.9s var(--ease-out) 0.2s both;
+  animation: lms-line-up 0.6s var(--ease-out) 0.08s both;
 }
 
-.text span {
-  animation-delay: 0.32s;
+.status {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  animation: lms-fade-in 0.5s ease-out 0.18s both;
 }
 
 .track {
-  position: absolute;
-  inset: auto 0 0;
-  height: 4px;
+  position: relative;
+  width: 168px;
+  height: 3px;
   overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
 }
 
-.track span {
+.bar {
   position: absolute;
   inset: 0;
+  border-radius: 999px;
   background: linear-gradient(
     90deg,
     transparent,
-    var(--violet) 30%,
-    #de20b8 60%,
-    #ffb02e
+    #4322b0 22%,
+    #6a2ff0 55%,
+    #a47bff 85%,
+    transparent
   );
-  animation: splash-run 1.9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation: lms-bar-slide 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
-@container (max-width: 520px) {
-  .caption {
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
-/* ---- Exit: the doors open along the cut ---- */
+/* ---- Exit: smooth rising violet curtain reveal ---- */
 
 .leaving {
   pointer-events: none;
 }
 
-.leaving .panel.left,
-.leaving .stageLeft {
-  animation: splash-open-left 0.9s var(--ease-doors) both;
+.leaving .content {
+  animation: lms-content-out 0.32s var(--ease-curtain) both;
 }
 
-.leaving .panel.right,
-.leaving .stageRight {
-  animation: splash-open-right 0.9s var(--ease-doors) both;
+.leaving .curtain {
+  animation: lms-curtain-up 0.72s var(--ease-curtain) 0.08s both;
 }
 
-.leaving .trail.left {
-  animation: splash-open-left 0.9s var(--ease-doors) 0.12s both;
+.leaving .curtainTrail {
+  animation: lms-curtain-up 0.72s var(--ease-curtain) 0.16s both;
 }
 
-.leaving .trail.right {
-  animation: splash-open-right 0.9s var(--ease-doors) 0.12s both;
-}
+/* ---- Keyframes ---- */
 
-.leaving .shadow,
-.leaving .caption,
-.leaving .track {
-  animation: splash-vanish 0.22s ease-out both;
-}
-
-@keyframes splash-open-left {
-  to {
-    transform: translate3d(calc(-50cqw - var(--cut) - 2px), 0, 0);
-  }
-}
-
-@keyframes splash-open-right {
-  to {
-    transform: translate3d(calc(50cqw + var(--cut) + 2px), 0, 0);
-  }
-}
-
-@keyframes splash-vanish {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes splash-appear {
+@keyframes lms-fade-in {
   from {
     opacity: 0;
   }
-}
-
-@keyframes splash-enter {
-  from {
-    transform: translate3d(0, 0, -260px) rotateX(38deg) rotateY(-50deg);
-  }
   to {
-    transform: translate3d(0, 0, 0) rotateX(10deg) rotateY(0);
+    opacity: 1;
   }
 }
 
-@keyframes splash-sway {
-  from {
-    transform: translate3d(0, 4px, 0) rotateX(-3deg) rotateY(-27deg);
-  }
-  to {
-    transform: translate3d(0, -6px, 0) rotateX(5deg) rotateY(27deg);
-  }
-}
-
-@keyframes splash-join-left {
-  from {
-    transform: translate3d(-34%, 0, 160px) rotateY(48deg);
-  }
-}
-
-@keyframes splash-join-right {
-  from {
-    transform: translate3d(34%, 0, -160px) rotateY(48deg);
-  }
-}
-
-@keyframes splash-arrow {
-  from {
-    transform: scale(0.45);
-  }
-}
-
-@keyframes splash-shine {
-  from {
-    transform: translate3d(-130%, 0, 0) skewX(-32deg);
-  }
-  65%,
-  to {
-    transform: translate3d(330%, 0, 0) skewX(-32deg);
-  }
-}
-
-@keyframes splash-shadow {
+@keyframes lms-content-in {
   from {
     opacity: 0;
-    transform: scale(1.5, 0.7);
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes splash-line {
+@keyframes lms-content-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -16px, 0);
+  }
+}
+
+@keyframes lms-logo-in {
   from {
-    transform: translate3d(0, 110%, 0);
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
-@keyframes splash-run {
+@keyframes lms-line-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lms-bar-slide {
   from {
     transform: translate3d(-100%, 0, 0);
   }
@@ -370,31 +199,29 @@ svg.slice,
   }
 }
 
-/* A still object, a pulsing bar and a plain fade. */
+@keyframes lms-curtain-up {
+  to {
+    transform: translate3d(0, -100%, 0);
+  }
+}
+
+/* ---- Reduced motion ---- */
+
 @media (prefers-reduced-motion: reduce) {
   .root *,
-  .leaving .panel,
-  .leaving .trail,
-  .leaving .stage,
-  .leaving .shadow,
-  .leaving .caption,
-  .leaving .track {
-    animation: none !important;
-  }
-
-  .root .track span {
-    animation: splash-appear 1.4s ease-in-out infinite alternate !important;
-  }
-
-  .sway {
-    transform: rotateY(-20deg);
-  }
-
-  .shine {
-    display: none;
+  .root.leaving .curtain,
+  .root.leaving .curtainTrail,
+  .root.leaving .content {
+    animation: none;
   }
 
   .leaving {
-    animation: splash-vanish 0.3s ease-out both;
+    animation: lms-fade-out 0.25s ease-out both;
+  }
+}
+
+@keyframes lms-fade-out {
+  to {
+    opacity: 0;
   }
 }
