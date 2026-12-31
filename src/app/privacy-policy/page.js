@@ -1,8 +1,11 @@
 import { BRAND } from "@/config/brand";
 
 export const metadata = {
-  title: `Privacy Policy - ${BRAND.productName}`,
-  description: `Comprehensive Privacy Policy for ${BRAND.productName} (pos.inzeedo.lk) covering the Sri Lanka Personal Data Protection Act No. 9 of 2022 and the EU General Data Protection Regulation (GDPR), including Google Sign-In data practices`,
+  title: "Privacy Policy",
+  description: `Privacy Policy for ${BRAND.productName} covering data collection, storage, security, and rights under the Sri Lanka PDPA and GDPR.`,
+  alternates: {
+    canonical: "/privacy-policy",
+  },
 };
 
 const LAST_UPDATED = "September 13, 2026";

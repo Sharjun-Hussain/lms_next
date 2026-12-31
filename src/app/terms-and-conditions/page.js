@@ -1,8 +1,11 @@
 import { BRAND } from "@/config/brand";
 
 export const metadata = {
-  title: `Terms and Conditions - ${BRAND.productName}`,
-  description: `Terms and Conditions for ${BRAND.productName} (pos.inzeedo.lk), including Google Sign-In`,
+  title: "Terms and Conditions",
+  description: `Terms and Conditions governing access to and use of the ${BRAND.productName} Learning Management System.`,
+  alternates: {
+    canonical: "/terms-and-conditions",
+  },
 };
 
 const LAST_UPDATED = "September 13, 2026";

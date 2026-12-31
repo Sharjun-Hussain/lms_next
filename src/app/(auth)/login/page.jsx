@@ -1,7 +1,5 @@
-import { LoaderIcon } from "lucide-react";
-import React, { Suspense } from "react";
 import LoginPage from "@/components/login/login";
-import { BRAND, pageTitle } from "@/config/brand";
+import { BRAND } from "@/config/brand";
 
 const Login = () => {
   return <LoginPage />;
@@ -9,6 +7,10 @@ const Login = () => {
 export default Login;
 
 export const metadata = {
-  title: pageTitle("Login"),
-  description: `Developed By : ${BRAND.companyLegalName}.`,
+  title: "Sign In",
+  description: `Sign in to ${BRAND.productName} to manage admissions, courses, students, fees, exams, and certificates.`,
+  robots: {
+    index: false,
+    follow: false,
+  },
 };

@@ -1,8 +1,12 @@
-import { BRAND, pageTitle } from "@/config/brand";
+import { BRAND } from "@/config/brand";
 
 export const metadata = {
-  title: pageTitle("Forgot Password"),
-  description: `Recover your ${BRAND.name} account access. Request a secure reset link for your industrial terminal credentials.`,
+  title: "Forgot Password",
+  description: `Recover access to your ${BRAND.productName} account. Request a secure password reset link by email.`,
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function ForgotPasswordLayout({ children }) {
