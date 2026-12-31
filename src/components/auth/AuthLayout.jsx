@@ -63,11 +63,14 @@ export default function AuthLayout({
         <main className="au-main">{children}</main>
         <footer className="au-foot">
           <span>
-            &copy; {new Date().getFullYear()} {BRAND.companyLegalName}
+            &copy; {new Date().getFullYear()}{" "}
+            {BRAND.companyLegalName || BRAND.companyName || BRAND.productName}
           </span>
           <Link href="/privacy-policy">Privacy</Link>
           <Link href="/terms-and-conditions">Terms</Link>
-          <a href={`mailto:${BRAND.supportEmail}`}>Support</a>
+          {BRAND.supportEmail ? (
+            <a href={`mailto:${BRAND.supportEmail}`}>Support</a>
+          ) : null}
         </footer>
       </div>
     </div>

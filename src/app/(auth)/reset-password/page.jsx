@@ -85,7 +85,7 @@ export default function ResetPasswordPage() {
         progress: 0.66,
         open: isSuccess,
         lights: Math.round(typed * 1.5),
-        headline: isSuccess ? "Open for business." : "Cut a new key.",
+        headline: isSuccess ? "You're all set." : "Set a new password.",
       }}
     >
       {isSuccess ? (

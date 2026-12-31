@@ -31,10 +31,10 @@ const formSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
-// What the shop beside the form says at each step.
+// What the campus scene beside the form says at each step.
 const HEADLINES = {
-  1: "Time to open up.",
-  2: "Shutters up.",
+  1: "Welcome to campus.",
+  2: "Almost inside.",
 };
 
 // --- SUB-COMPONENTS ---
@@ -204,7 +204,7 @@ function LoginForm() {
         progress: (step - 1) / 2,
         open: isRedirecting,
         lights: step === 2 ? Math.round(passwordValue.length * 1.5) : 0,
-        headline: isRedirecting ? "Open for business." : HEADLINES[step],
+        headline: isRedirecting ? "Campus is open." : HEADLINES[step],
       }}
     >
       {/* Steps of the sign-in flow. */}
@@ -309,7 +309,7 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-  // The fallback is the same shop, so nothing flashes while the form loads.
+  // The fallback is the same campus scene, so nothing flashes while the form loads.
   return (
     <Suspense fallback={<AuthLayout scene={{ headline: HEADLINES[1] }} />}>
       <LoginForm />

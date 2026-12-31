@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BRAND } from "@/config/brand";
 
 export const metadata = {
@@ -8,17 +9,29 @@ export const metadata = {
   },
 };
 
-const LAST_UPDATED = "September 13, 2026";
+const LAST_UPDATED = "December 31, 2026";
+const SERVICE_HOST = BRAND.domain || "lms.inzeedo.lk";
+const CONTROLLER_NAME = BRAND.companyName || "Inzeedo";
+const SUPPORT_EMAIL = BRAND.supportEmail || "info@inzeedo.lk";
 
 export default function TermsAndConditions() {
   return (
     <div className="container mx-auto px-4 py-12 max-w-4xl min-h-screen">
+      <div className="mb-6 flex items-center justify-between gap-4 text-sm">
+        <Link href="/login" className="text-primary hover:underline">
+          &larr; Back to sign in
+        </Link>
+        <Link href="/privacy-policy" className="text-primary hover:underline">
+          Privacy Policy
+        </Link>
+      </div>
+
       <div className="mb-8 border-b pb-6">
         <h1 className="text-4xl font-bold tracking-tight text-primary mb-2">
           Terms and Conditions
         </h1>
         <p className="text-muted-foreground text-lg">
-          {BRAND.productName} (pos.inzeedo.lk)
+          {BRAND.productName} ({SERVICE_HOST}) — operated by {CONTROLLER_NAME}
         </p>
         <p className="text-sm text-muted-foreground mt-4">
           Last updated: {LAST_UPDATED}
@@ -31,171 +44,252 @@ export default function TermsAndConditions() {
             1. Agreement to Terms
           </h2>
           <p>
-            By accessing or using the {BRAND.productName} web application
-            (pos.inzeedo.lk), you agree to be bound by these Terms and
-            Conditions. If you disagree with any part of these terms, you may
-            not access the service. These terms apply to all visitors, users,
-            and others who access or use the Service.
+            By accessing or using the {BRAND.productName} Learning Management
+            System available at {SERVICE_HOST} (the &quot;Service&quot;), you
+            agree to be bound by these Terms and Conditions and our{" "}
+            <Link
+              href="/privacy-policy"
+              className="text-primary hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            . These terms apply to all visitors, prospective applicants,
+            students, instructors, and authorized administrative staff. If you
+            do not agree to these terms, do not access or use the Service.
           </p>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            2. User Accounts
+            2. Accounts, Roles &amp; Security
           </h2>
           <p className="mb-3">
-            When you create an account with us, you must provide us with
-            information that is accurate, complete, and current at all times.
-            Failure to do so constitutes a breach of the Terms, which may result
-            in immediate termination of your account on our Service.
+            Access to the staff dashboard and student portal requires an account
+            provisioned by the institute administrator.
           </p>
           <ul className="list-disc pl-6 space-y-2 marker:text-primary">
             <li>
-              You are responsible for safeguarding the password that you use to
-              access the Service.
+              You must provide accurate, complete, and up-to-date account
+              information.
             </li>
             <li>
-              You must notify us immediately upon becoming aware of any breach
-              of security or unauthorized use of your account.
+              You are responsible for safeguarding your login credentials and
+              all activity performed under your account and active sessions.
+            </li>
+            <li>
+              Access is governed by role-based access control (RBAC). You must
+              not attempt to bypass permissions, access another user&apos;s
+              records, or share your account with unauthorized individuals.
+            </li>
+            <li>
+              Notify the institute administrator immediately if you suspect
+              unauthorized access or a compromised password.
             </li>
           </ul>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            3. Sign in with Google
+            3. Admissions, Enrollments &amp; Academic Records
           </h2>
-          <p className="mb-3">
-            You may register or sign in using your Google account. By doing so,
-            you confirm that the Google account belongs to you and that the
-            profile information shared with us (name, email address and profile
-            picture) is accurate.
-          </p>
           <ul className="list-disc pl-6 space-y-2 marker:text-primary">
             <li>
-              Your Google sign-in is subject to Google&apos;s own Terms of
-              Service and Privacy Policy in addition to ours.
+              Submitting an enquiry through the public lead form (
+              <code className="text-sm bg-muted px-1.5 py-0.5 rounded">/l</code>
+              ) or any connected channel expresses interest only and does not
+              guarantee admission or enrollment.
             </li>
             <li>
-              You may disconnect your Google account at any time from your
-              Google account permissions page; you will then need another
-              sign-in method to access the Service.
+              Program availability, batch schedules, instructors, course
+              content, and grading policies are determined and updated by the
+              institute.
             </li>
             <li>
-              How we handle the data received from Google is described in our
-              Privacy Policy.
+              Students are responsible for reviewing enrolled courses, exam
+              schedules, and grade records shown in the Student Portal and
+              promptly reporting any discrepancies.
             </li>
           </ul>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            4. Google Workspace Integrations
+            4. Fees, Invoices &amp; Payments
+          </h2>
+          <p className="mb-3">
+            Course fees, installment plans, due dates, and payment terms are set
+            by the institute.
+          </p>
+          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+            <li>
+              Fee balances, receipts, and payment histories recorded in{" "}
+              {BRAND.productName} serve as the institute&apos;s administrative
+              ledger.
+            </li>
+            <li>
+              Payments made via approved institute channels (such as bank
+              transfer, cash, or card at the office) are credited upon staff
+              verification and receipt issuance.
+            </li>
+            <li>
+              Overdue balances may result in reminders via configured messaging
+              channels or temporary suspension of course/Moodle access under
+              institute policy.
+            </li>
+          </ul>
+        </section>
+
+        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
+          <h2 className="text-2xl font-semibold mb-4 text-primary">
+            5. Certificates &amp; Public Verification
+          </h2>
+          <p className="mb-3">
+            Digital certificates issued through {BRAND.productName} include a
+            unique verification code and QR code accessible at{" "}
+            <code className="text-sm bg-muted px-1.5 py-0.5 rounded">
+              /verify/[code]
+            </code>
+            .
+          </p>
+          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+            <li>
+              Certificates remain valid only while marked active in the
+              Service. The institute may revoke or reissue a certificate if
+              issued in error or following academic misconduct.
+            </li>
+            <li>
+              Altering, forging, or misrepresenting a certificate or its
+              verification code is strictly prohibited.
+            </li>
+          </ul>
+        </section>
+
+        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
+          <h2 className="text-2xl font-semibold mb-4 text-primary">
+            6. Third-Party Integrations (Moodle &amp; Messaging)
           </h2>
           <p>
-            Certain features of {BRAND.productName} may require you to
-            authenticate with your Google account (e.g., uploading files to
-            Google Drive). By using these integrations, you agree to grant us
-            the necessary permissions to perform these actions on your behalf.
-            We strictly adhere to our Privacy Policy regarding the handling of
-            any data obtained through these APIs.
+            {BRAND.productName} integrates with external services configured by
+            the institute, including Moodle LMS (for course delivery, enrollment
+            sync, and grade sync), email servers (SMTP), SMS gateways (TextLK),
+            WhatsApp Cloud API, Telegram Bot API, and Meta Lead Ads. Your use of
+            those external platforms is also subject to their respective terms
+            and privacy policies. We are not responsible for outages or changes
+            in third-party services outside our control.
           </p>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            5. Acceptable Use
+            7. Acceptable Use
           </h2>
           <p className="mb-3">You agree not to use the Service:</p>
           <ul className="list-disc pl-6 space-y-2 marker:text-primary">
             <li>
-              In any way that violates any applicable national or international
-              law or regulation.
+              In violation of any applicable Sri Lankan or international law or
+              regulation.
             </li>
             <li>
-              For the purpose of exploiting, harming, or attempting to exploit
-              or harm minors in any way.
+              To send unauthorized spam, unsolicited bulk messages, or harmful
+              or misleading communications to leads, students, or staff.
             </li>
             <li>
-              To transmit, or procure the sending of, any advertising or
-              promotional material, including any &quot;junk mail&quot;,
-              &quot;chain letter,&quot; &quot;spam,&quot; or any other similar
-              solicitation.
+              To upload malware, executable scripts, or unlawful, defamatory, or
+              infringing files.
             </li>
             <li>
-              To impersonate or attempt to impersonate the Company, a Company
-              employee, another user, or any other person or entity.
+              To scrape, reverse-engineer, stress-test, bypass rate limits, or
+              attempt unauthorized access to the API, database, or connected
+              Moodle instance.
+            </li>
+            <li>
+              To impersonate an institute staff member, instructor, student, or
+              other entity.
             </li>
           </ul>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            6. Termination
+            8. Intellectual Property &amp; Uploaded Content
           </h2>
           <p>
-            We may suspend or terminate your account immediately, without prior
-            notice, if you breach these Terms or use the Service in a manner
-            that exposes us to legal liability or disrupts other users. Upon
-            termination, your right to use the Service will cease immediately.
+            The {BRAND.productName} software, interface design, branding, and
+            underlying technology remain the property of {CONTROLLER_NAME} and its
+            licensors. Course materials, student records, and documents uploaded
+            by the institute remain the property of the institute or their
+            respective owners. You grant the Service only the limited right
+            required to store, process, back up, and display such content to
+            deliver the LMS.
           </p>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            7. Disclaimer and Limitation of Liability
+            9. Suspension &amp; Termination
+          </h2>
+          <p>
+            The institute or {CONTROLLER_NAME} may suspend or revoke access
+            immediately if you breach these Terms, compromise security, misuse
+            student data, or cease to be affiliated with the institute. Upon
+            termination, active sessions are revoked and access to private
+            dashboards and portals ends, subject to record retention described
+            in our Privacy Policy.
+          </p>
+        </section>
+
+        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
+          <h2 className="text-2xl font-semibold mb-4 text-primary">
+            10. Disclaimer &amp; Limitation of Liability
           </h2>
           <p className="mb-3">
             The Service is provided on an &quot;AS IS&quot; and &quot;AS
-            AVAILABLE&quot; basis. {BRAND.productName} makes no representations
-            or warranties of any kind, express or implied, as to the operation
-            of their services, or the information, content or materials included
-            therein.
+            AVAILABLE&quot; basis. We do not guarantee uninterrupted,
+            error-free availability, including during scheduled maintenance or
+            third-party outages.
           </p>
           <p>
-            In no event shall {BRAND.productName}, nor its directors, employees,
-            partners, agents, suppliers, or affiliates, be liable for any
-            indirect, incidental, special, consequential or punitive damages,
-            including without limitation, loss of profits, data, use, goodwill,
-            or other intangible losses, resulting from your access to or use of
-            or inability to access or use the Service.
+            To the maximum extent permitted by law, neither {CONTROLLER_NAME}{" "}
+            nor its directors, employees, or affiliates shall be liable for any
+            indirect, incidental, special, consequential, or punitive damages,
+            including loss of data, revenue, or goodwill, arising from your use
+            of or inability to use the Service.
           </p>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            8. Governing Law
+            11. Governing Law
           </h2>
           <p>
             These Terms shall be governed by and construed in accordance with
-            the laws of Sri Lanka, without regard to its conflict of law
-            provisions.
+            the laws of Sri Lanka, without regard to conflict-of-law principles.
           </p>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            9. Changes to Terms
+            12. Changes to Terms
           </h2>
           <p>
-            We reserve the right, at our sole discretion, to modify or replace
-            these Terms at any time. By continuing to access or use our Service
-            after those revisions become effective, you agree to be bound by the
-            revised terms.
+            We may revise these Terms from time to time. Updates will be posted
+            on this page with a revised &quot;Last updated&quot; date. Continued
+            use of the Service after changes take effect constitutes acceptance
+            of the updated Terms.
           </p>
         </section>
 
         <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
           <h2 className="text-2xl font-semibold mb-4 text-primary">
-            10. Contact Us
+            13. Contact Us
           </h2>
           <p>
-            If you have any questions about these Terms, please contact us at
+            Questions about these Terms can be sent to{" "}
             <a
-              href="mailto:info@inzeedo.lk"
-              className="text-primary hover:underline ml-1"
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="text-primary hover:underline"
             >
-              info@inzeedo.lk
+              {SUPPORT_EMAIL}
             </a>
             .
           </p>

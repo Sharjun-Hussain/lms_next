@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
       scene={{
         progress: isSuccess ? 0.66 : 0.33,
         lights: isSuccess ? 12 : 0,
-        headline: isSuccess ? "Help is on the way." : "Lost your key?",
+        headline: isSuccess ? "Check your inbox." : "Locked out?",
       }}
     >
       {isSuccess ? (
