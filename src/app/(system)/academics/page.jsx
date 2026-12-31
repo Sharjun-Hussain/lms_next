@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  UserPlus,
   XCircle,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -25,6 +26,7 @@ import {
   CourseFormModal,
   ProgramFormModal,
 } from "@/components/academics/AcademicsModals";
+import { BulkEnrollStudentsModal } from "@/components/academics/BulkEnrollStudentsModal";
 import {
   StudioHeroBanner,
   StudioIconTile,
@@ -82,6 +84,8 @@ export default function AcademicsPage() {
   const canDeleteBatch = hasPermission("batches:delete");
   const canSyncMoodle = hasPermission("moodle:sync");
   const canViewUsers = hasPermission("users:view");
+  const canEnroll =
+    hasPermission("enrollments:create") && hasPermission("students:view");
 
   const token = session?.accessToken || "";
   const auth = useCallback(
@@ -93,6 +97,7 @@ export default function AcademicsPage() {
   const [programs, setPrograms] = useState([]);
   const [courses, setCourses] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -112,6 +117,11 @@ export default function AcademicsPage() {
   const [courseModal, setCourseModal] = useState({ open: false, item: null });
   const [batchModal, setBatchModal] = useState({ open: false, item: null });
   const [sessionsModal, setSessionsModal] = useState({ open: false, batch: null });
+  const [bulkEnrollModal, setBulkEnrollModal] = useState({
+    open: false,
+    course: null,
+    batchId: "none",
+  });
 
   const flash = useCallback((type, text) => {
     setNotice({ type, text });
@@ -121,22 +131,26 @@ export default function AcademicsPage() {
   const loadAll = useCallback(async () => {
     if (!token || !canView) return;
     try {
-      const [pRes, cRes, bRes, uRes] = await Promise.all([
+      const [pRes, cRes, bRes, uRes, fpRes] = await Promise.all([
         api.get("/programs", auth()).catch(() => ({ data: { data: { data: [] } } })),
         api.get("/courses", auth()).catch(() => ({ data: { data: { data: [] } } })),
         api.get("/batches", auth()).catch(() => ({ data: { data: { data: [] } } })),
         canViewUsers
           ? api.get("/users?page=1&size=100", auth()).catch(() => ({ data: { data: { data: [] } } }))
           : Promise.resolve({ data: { data: { data: [] } } }),
+        canEnroll
+          ? api.get("/fees/plans", auth()).catch(() => ({ data: { data: { data: [] } } }))
+          : Promise.resolve({ data: { data: { data: [] } } }),
       ]);
       setPrograms(pRes.data?.data?.data || []);
       setCourses(cRes.data?.data?.data || []);
       setBatches(bRes.data?.data?.data || []);
       setUsers(uRes.data?.data?.data || []);
+      setPlans(fpRes.data?.data?.data || []);
     } finally {
       setLoading(false);
     }
-  }, [token, canView, canViewUsers, auth]);
+  }, [token, canView, canViewUsers, canEnroll, auth]);
 
   useEffect(() => {
     loadAll();
@@ -451,6 +465,23 @@ export default function AcademicsPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex items-center gap-1">
+                            {canEnroll && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2.5 text-xs"
+                                onClick={() =>
+                                  setBulkEnrollModal({
+                                    open: true,
+                                    course: c,
+                                    batchId: "none",
+                                  })
+                                }
+                              >
+                                <UserPlus className="size-3" />
+                                Enroll
+                              </Button>
+                            )}
                             {!c.moodle_course_id && canSyncMoodle && (
                               <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" disabled={pushingId === c.id} onClick={() => pushToMoodle(c.id)}>
                                 {pushingId === c.id ? <Loader2 className="size-3 animate-spin" /> : <Link2 className="size-3" />}
@@ -499,6 +530,23 @@ export default function AcademicsPage() {
                   <div className="mt-auto flex items-center justify-between border-t border-border pt-2.5">
                     <span className="text-xs text-muted-foreground">{c.program?.name || "Standalone"}</span>
                     <div className="flex items-center gap-1">
+                      {canEnroll && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs"
+                          onClick={() =>
+                            setBulkEnrollModal({
+                              open: true,
+                              course: c,
+                              batchId: "none",
+                            })
+                          }
+                        >
+                          <UserPlus className="size-3" />
+                          Enroll
+                        </Button>
+                      )}
                       {!c.moodle_course_id && canSyncMoodle && (
                         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={pushingId === c.id} onClick={() => pushToMoodle(c.id)}>
                           Push
@@ -575,6 +623,25 @@ export default function AcademicsPage() {
                       <TableCell><Badge variant={BATCH_BADGE[b.status] || "slate"}>{b.status}</Badge></TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center gap-1">
+                          {canEnroll && b.course && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs"
+                              onClick={() =>
+                                setBulkEnrollModal({
+                                  open: true,
+                                  course:
+                                    courses.find((c) => c.id === b.course_id) ||
+                                    b.course,
+                                  batchId: b.id,
+                                })
+                              }
+                            >
+                              <UserPlus className="size-3" />
+                              Enroll
+                            </Button>
+                          )}
                           <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setSessionsModal({ open: true, batch: b })}>
                             <Calendar className="size-3" />
                             Sessions
@@ -632,6 +699,19 @@ export default function AcademicsPage() {
         batch={sessionsModal.batch}
         token={token}
         canUpdate={canUpdateBatch}
+      />
+      <BulkEnrollStudentsModal
+        open={bulkEnrollModal.open}
+        onOpenChange={(v) => setBulkEnrollModal((p) => ({ ...p, open: v }))}
+        course={bulkEnrollModal.course}
+        initialBatchId={bulkEnrollModal.batchId}
+        batches={batches}
+        plans={plans}
+        token={token}
+        onEnrolled={async ({ type, text }) => {
+          flash(type, text);
+          await loadAll();
+        }}
       />
     </div>
   );

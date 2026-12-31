@@ -6,12 +6,15 @@ import {
   Ban,
   Banknote,
   BookOpen,
+  Check,
   CheckCircle2,
+  ChevronsUpDown,
   ClipboardCheck,
   ExternalLink,
   FilePlus2,
   GraduationCap,
   IdCard,
+  Layers,
   Link2,
   Loader2,
   Mail,
@@ -22,11 +25,13 @@ import {
   Printer,
   Receipt,
   RefreshCw,
+  Search,
   Send,
   Shield,
   Trash2,
   User,
   Wallet,
+  X,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -42,6 +47,7 @@ import {
   studioMotion,
 } from "@/components/design/StudioPrimitives";
 import { AccessDenied } from "@/components/general/access-denied";
+import { BulkEnrollCoursesModal } from "@/components/students/BulkEnrollCoursesModal";
 import {
   CreateInvoiceModal,
   RecordPaymentModal,
@@ -49,7 +55,21 @@ import {
 import { StudentFormModal } from "@/components/students/StudentFormModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -130,9 +150,12 @@ export default function StudentDetailPage() {
 
   // Enroll form
   const [courseId, setCourseId] = useState("");
+  const [coursePickerOpen, setCoursePickerOpen] = useState(false);
   const [batchId, setBatchId] = useState("none");
   const [planId, setPlanId] = useState("none");
   const [enrolling, setEnrolling] = useState(false);
+  const [enrollmentQuery, setEnrollmentQuery] = useState("");
+  const [enrollmentStatusFilter, setEnrollmentStatusFilter] = useState("all");
 
   // Issue certificate quick form
   const [certCourseId, setCertCourseId] = useState("");
@@ -143,6 +166,7 @@ export default function StudentDetailPage() {
 
   // Modals
   const [editOpen, setEditOpen] = useState(false);
+  const [bulkEnrollOpen, setBulkEnrollOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [payInvoice, setPayInvoice] = useState(null);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -198,6 +222,48 @@ export default function StudentDetailPage() {
     () => (courseId ? batches.filter((b) => !b.course_id || b.course_id === courseId) : batches),
     [batches, courseId],
   );
+
+  const activeEnrolledCourseIds = useMemo(
+    () =>
+      (student?.enrollments || [])
+        .filter((e) => e.status === "active")
+        .map((e) => e.course_id),
+    [student],
+  );
+
+  const activeEnrolledCourseSet = useMemo(
+    () => new Set(activeEnrolledCourseIds),
+    [activeEnrolledCourseIds],
+  );
+
+  const selectedCourse = useMemo(
+    () => courses.find((c) => c.id === courseId) || null,
+    [courses, courseId],
+  );
+
+  const filteredEnrollments = useMemo(() => {
+    const q = enrollmentQuery.trim().toLowerCase();
+    return (student?.enrollments || []).filter((en) => {
+      if (
+        enrollmentStatusFilter !== "all" &&
+        en.status !== enrollmentStatusFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        en.enrollment_no,
+        en.course?.name,
+        en.course?.code,
+        en.batch?.name,
+        en.status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [student, enrollmentQuery, enrollmentStatusFilter]);
 
   const changeStatus = async (nextStatus) => {
     if (!student || nextStatus === student.status) return;
@@ -547,28 +613,130 @@ export default function StudentDetailPage() {
             <StudioSection
               index={1}
               title="Enroll in Course"
-              description="Assign a course, optional batch, and fee plan. Moodle provisioning syncs automatically when configured."
+              description="Search and assign a course, optional batch, and fee plan — or use Bulk Enroll for multiple courses at once."
               icon={Plus}
               tone="violet"
+              actions={
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setBulkEnrollOpen(true)}
+                  className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
+                >
+                  <Layers className="size-4" />
+                  Bulk Enroll
+                </Button>
+              }
             >
               <form
                 onSubmit={enrollStudent}
-                className="grid grid-cols-1 items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]"
+                className="grid grid-cols-1 items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_auto]"
               >
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Label className="whitespace-nowrap text-[13px]">Course *</Label>
-                  <Select value={courseId} onValueChange={setCourseId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Pick course" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {courses.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Popover
+                    open={coursePickerOpen}
+                    onOpenChange={setCoursePickerOpen}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-expanded={coursePickerOpen}
+                        className={cn(
+                          "h-10 w-full justify-between px-3 font-normal",
+                          !selectedCourse && "text-muted-foreground",
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-2 truncate">
+                          <span className="truncate">
+                            {selectedCourse
+                              ? selectedCourse.name
+                              : "Search & pick course..."}
+                          </span>
+                          {selectedCourse?.code && (
+                            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                              {selectedCourse.code}
+                            </span>
+                          )}
+                        </span>
+                        <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="start"
+                      className="w-[var(--radix-popover-trigger-width)] min-w-[300px] p-0"
+                    >
+                      <Command>
+                        <CommandInput placeholder="Search by course name, code, or program..." />
+                        <CommandList>
+                          <CommandEmpty>No matching courses found.</CommandEmpty>
+                          <CommandGroup>
+                            {courses.map((c) => {
+                              const already = activeEnrolledCourseSet.has(c.id);
+                              const searchVal = [
+                                c.name,
+                                c.code,
+                                c.program?.name,
+                                c.moodle_course_id
+                                  ? `moodle ${c.moodle_course_id}`
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ");
+                              return (
+                                <CommandItem
+                                  key={c.id}
+                                  value={searchVal}
+                                  onSelect={() => {
+                                    setCourseId(c.id);
+                                    setBatchId("none");
+                                    setCoursePickerOpen(false);
+                                  }}
+                                  className="flex items-center justify-between gap-2 py-2"
+                                >
+                                  <div className="flex min-w-0 items-start gap-2">
+                                    <Check
+                                      className={cn(
+                                        "mt-0.5 size-4 shrink-0 text-[#6a2ff0]",
+                                        courseId === c.id
+                                          ? "opacity-100"
+                                          : "opacity-0",
+                                      )}
+                                    />
+                                    <div className="min-w-0">
+                                      <p className="truncate text-[13px] font-medium">
+                                        {c.name}
+                                      </p>
+                                      <p className="truncate text-[11px] text-muted-foreground">
+                                        {[
+                                          c.code,
+                                          c.program?.name,
+                                          c.moodle_course_id
+                                            ? `Moodle #${c.moodle_course_id}`
+                                            : null,
+                                        ]
+                                          .filter(Boolean)
+                                          .join(" · ") || "No code"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {already && (
+                                    <Badge
+                                      variant="info"
+                                      className="shrink-0 text-[10px]"
+                                    >
+                                      Enrolled
+                                    </Badge>
+                                  )}
+                                </CommandItem>
+                              );
+                            })}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Label className="whitespace-nowrap text-[13px]">Batch (optional)</Label>
@@ -614,7 +782,49 @@ export default function StudentDetailPage() {
             </StudioSection>
           )}
 
-          <StudioSection index={2} title="Course Enrollments" icon={BookOpen} tone="blue" noPadding>
+          <StudioSection
+            index={2}
+            title="Course Enrollments"
+            icon={BookOpen}
+            tone="blue"
+            noPadding
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-52">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={enrollmentQuery}
+                    onChange={(e) => setEnrollmentQuery(e.target.value)}
+                    placeholder="Search enrolled courses..."
+                    className="h-8 pl-8 pr-7 text-xs"
+                  />
+                  {enrollmentQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setEnrollmentQuery("")}
+                      aria-label="Clear enrollment search"
+                      className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  )}
+                </div>
+                <Select
+                  value={enrollmentStatusFilter}
+                  onValueChange={setEnrollmentStatusFilter}
+                >
+                  <SelectTrigger className="h-8 w-28 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All status</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="withdrawn">Withdrawn</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            }
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -628,14 +838,16 @@ export default function StudentDetailPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {enrollments.length === 0 ? (
+                {filteredEnrollments.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="py-10 text-center text-[13px] text-muted-foreground">
-                      No course enrollments yet.
+                      {enrollments.length === 0
+                        ? "No course enrollments yet."
+                        : "No enrollments match your search or status filter."}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  enrollments.map((en) => {
+                  filteredEnrollments.map((en) => {
                     const pct = Math.round(progressByCourse[en.course_id] ?? 0);
                     return (
                       <TableRow key={en.id}>
@@ -1150,6 +1362,22 @@ export default function StudentDetailPage() {
         onSaved={() => {
           flash("success", "Student profile updated.");
           loadAll();
+        }}
+      />
+
+      <BulkEnrollCoursesModal
+        open={bulkEnrollOpen}
+        onOpenChange={setBulkEnrollOpen}
+        studentId={id}
+        studentName={student.full_name}
+        courses={courses}
+        batches={batches}
+        plans={plans}
+        enrolledCourseIds={activeEnrolledCourseIds}
+        token={token}
+        onEnrolled={async ({ type, text }) => {
+          flash(type, text);
+          await loadAll();
         }}
       />
 
