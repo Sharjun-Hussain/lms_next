@@ -709,7 +709,7 @@ export default function CertificatesPage() {
             <StudioIconTile icon={LayoutTemplate} tone="violet" size="sm" />
             <span className="min-w-0 flex-1 leading-relaxed">
               <strong className="font-semibold text-foreground">How templates work:</strong>{" "}
-              upload an A4 background image (or keep the default frame), drag variables like
+              upload an A4 background image and an optional border overlay, drag variables like
               student name, student code, course, certificate no, issued date and QR code into
               place, then choose the template when issuing. Every single PDF and bulk ZIP is
               rendered on the server from this layout.
@@ -730,8 +730,9 @@ export default function CertificatesPage() {
                 <StudioIconTile icon={FileText} tone="slate" size="lg" />
                 <p className="text-[14px] font-semibold">No certificate templates yet</p>
                 <p className="max-w-md text-[13px] text-muted-foreground">
-                  Design a branded A4 certificate: upload a background image, place variable
-                  fields and a QR code, and download certificates as server-rendered PDFs.
+                  Design a branded A4 certificate: upload a background and border image, place
+                  variable fields and a QR code, and download certificates as server-rendered
+                  PDFs.
                 </p>
                 {canCreate && (
                   <Button asChild size="sm" className="mt-1 h-9 bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
