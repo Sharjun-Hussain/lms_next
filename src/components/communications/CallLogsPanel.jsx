@@ -13,6 +13,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import { StudioIconTile, StudioSection } from "@/components/design/StudioPrimitives";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +65,7 @@ export function CallLogsPanel({
   canDelete = false,
 }) {
   const [calls, setCalls] = useState([]);
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [direction, setDirection] = useState("all");
@@ -106,6 +108,12 @@ export function CallLogsPanel({
   };
 
   const deleteCall = async (id) => {
+    const ok = await confirm({
+      title: "Delete call log?",
+      description: "This call record and its reference will be removed permanently.",
+      confirmLabel: "Delete call",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/communications/calls/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -285,7 +293,7 @@ export function CallLogsPanel({
                           <SelectTrigger className="h-8 w-36 text-xs">
                             <SelectValue placeholder="Unassigned" />
                           </SelectTrigger>
-                          <SelectContent>
+                          <SelectContent searchable searchPlaceholder="Search teammate...">
                             <SelectItem value="none">Unassigned</SelectItem>
                             {users.map((u) => (
                               <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>

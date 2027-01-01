@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import { StudioSection } from "@/components/design/StudioPrimitives";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,8 @@ export function EmailSmsSettingsCard({ token }) {
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState("");
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
 
   const load = useCallback(async () => {
     if (!token || !canManage) return;
@@ -91,6 +94,7 @@ export function EmailSmsSettingsCard({ token }) {
         upsert("smtp.from", smtp.from.trim(), "smtp", false),
       ]);
       toast.success("SMTP settings saved securely (password encrypted).");
+      setDirty(false);
       await load();
     } catch (err) {
       toast.error(err.response?.data?.message || "Could not save SMTP settings.");
@@ -108,6 +112,7 @@ export function EmailSmsSettingsCard({ token }) {
         upsert("sms.sender_id", sms.sender_id.trim(), "sms", false),
       ]);
       toast.success("Text.lk SMS settings saved securely.");
+      setDirty(false);
       await load();
     } catch (err) {
       toast.error(err.response?.data?.message || "Could not save SMS settings.");
@@ -127,7 +132,11 @@ export function EmailSmsSettingsCard({ token }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div
+      className="flex flex-col gap-5"
+      onInputCapture={() => setDirty(true)}
+      onChangeCapture={() => setDirty(true)}
+    >
 
       <StudioSection
         index={1}

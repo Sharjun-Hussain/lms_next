@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import {
   StudioHeroBanner,
@@ -56,6 +57,7 @@ const EMPTY_FORM = {
 export default function RolesPage() {
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
   const roleNameId = useId();
   const roleDescId = useId();
 
@@ -205,6 +207,12 @@ export default function RolesPage() {
   };
 
   const handleDelete = async (role) => {
+    const ok = await confirm({
+      title: `Delete role "${role.name}"?`,
+      description: "Users assigned only to this role may lose access immediately.",
+      confirmLabel: "Delete role",
+    });
+    if (!ok) return;
     setDeletingId(role.id);
     try {
       await api.delete(`/roles/${role.id}`, auth());

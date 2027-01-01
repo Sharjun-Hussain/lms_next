@@ -2,6 +2,7 @@
 
 import { Loader2, Plus, Route, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import { StudioSection } from "@/components/design/StudioPrimitives";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ export function AssignmentRulesPanel({ token, users = [] }) {
   );
 
   const [rules, setRules] = useState([]);
+  const confirm = useConfirm();
   const [name, setName] = useState("");
   const [trigger, setTrigger] = useState("source");
   const [sourceVal, setSourceVal] = useState("meta_ads");
@@ -82,6 +84,12 @@ export function AssignmentRulesPanel({ token, users = [] }) {
   };
 
   const removeRule = async (id) => {
+    const ok = await confirm({
+      title: "Delete routing rule?",
+      description: "New leads will no longer match this assignment rule.",
+      confirmLabel: "Delete rule",
+    });
+    if (!ok) return;
     await api.delete(`/assignment-rules/${id}`, auth());
     await loadRules();
   };

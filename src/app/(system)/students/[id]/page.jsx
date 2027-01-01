@@ -38,6 +38,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { ComposeMessageModal } from "@/components/communications/ComposeMessageModal";
 import {
   StudioHeroBanner,
@@ -122,6 +123,7 @@ export default function StudentDetailPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
 
   const canView = hasPermission("students:view");
   const canUpdate = hasPermission("students:update");
@@ -393,6 +395,12 @@ export default function StudentDetailPage() {
   };
 
   const deleteStudent = async () => {
+    const ok = await confirm({
+      title: "Delete this student?",
+      description: `This will archive "${student?.full_name || "this student"}" and return you to the Students list.`,
+      confirmLabel: "Delete student",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/students/${id}`, auth());
       router.push("/students");

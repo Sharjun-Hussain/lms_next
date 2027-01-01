@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import {
   BatchFormModal,
@@ -67,6 +68,7 @@ const BATCH_BADGE = {
 export default function AcademicsPage() {
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
 
   const canView =
     hasPermission("programs:view") ||
@@ -214,6 +216,12 @@ export default function AcademicsPage() {
   };
 
   const deleteItem = async (path, label) => {
+    const ok = await confirm({
+      title: `Delete ${label}?`,
+      description: `This will permanently remove "${label}". Related records may be affected.`,
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
     try {
       await api.delete(path, auth());
       flash("success", `${label} deleted.`);

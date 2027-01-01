@@ -22,6 +22,7 @@ import {
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import {
   StudioHeroBanner,
@@ -80,6 +81,7 @@ function csvCell(val) {
 export default function StudentsPage() {
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
 
   const canView = hasPermission("students:view");
   const canCreate = hasPermission("students:create");
@@ -205,6 +207,12 @@ export default function StudentsPage() {
   };
 
   const handleDelete = async (st) => {
+    const ok = await confirm({
+      title: `Delete student "${st.full_name || "record"}"?`,
+      description: "This will archive the student record and remove it from active lists.",
+      confirmLabel: "Delete student",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/students/${st.id}`, auth());
       setSelectedIds((prev) => prev.filter((x) => x !== st.id));

@@ -5,6 +5,7 @@ import {
   DragOverlay,
   PointerSensor,
   closestCorners,
+  defaultDropAnimationSideEffects,
   useDraggable,
   useDroppable,
   useSensor,
@@ -37,6 +38,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
+import { createPortal } from "react-dom";
 import studioMotion from "@/components/design/lms-motion.module.css";
 import { AccessDenied } from "@/components/general/access-denied";
 import { DataTable } from "@/components/general/data-table";
@@ -79,6 +82,18 @@ const PRIORITY_DOT = {
   low: "bg-slate-300",
 };
 
+const DROP_ANIMATION = {
+  duration: 240,
+  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+  sideEffects: defaultDropAnimationSideEffects({
+    styles: {
+      active: {
+        opacity: "0.35",
+      },
+    },
+  }),
+};
+
 function DealCard({
   deal,
   canUpdate,
@@ -90,6 +105,7 @@ function DealCard({
   onAdmit,
   dragAttrs = {},
   isOverlay = false,
+  justDropped = false,
 }) {
   const contactLabel = deal.contact_name || deal.lead?.name || "";
   const orgLabel = deal.organization || deal.course?.name || "";
@@ -98,9 +114,10 @@ function DealCard({
     <article
       {...dragAttrs}
       className={cn(
-        "group relative select-none rounded-lg border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-[#2e3035] dark:bg-[#1a1b1e]",
-        canUpdate && "cursor-grab active:cursor-grabbing hover:-translate-y-[1px] hover:border-slate-300 hover:shadow-md dark:hover:border-slate-600",
-        isOverlay && "rotate-[0.8deg] scale-[1.02] border-slate-400 shadow-2xl dark:border-slate-500",
+        "group relative select-none rounded-lg border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-[#2e3035] dark:bg-[#1a1b1e]",
+        canUpdate && !isOverlay && "cursor-grab active:cursor-grabbing hover:border-slate-300 hover:shadow-md dark:hover:border-slate-600",
+        isOverlay && "rotate-[0.6deg] scale-[1.02] border-slate-400 shadow-2xl shadow-black/25 dark:border-slate-500",
+        justDropped && "animate-in fade-in-0 zoom-in-[0.98] duration-250 border-slate-400/70 shadow-md dark:border-slate-500/70",
       )}
     >
       {canUpdate && !isOverlay && (
@@ -233,15 +250,23 @@ function DealCard({
   );
 }
 
-function DraggableDeal({ deal, ...rest }) {
+function DraggableDeal({ deal, justDropped, ...rest }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: deal.id,
     disabled: !rest.canUpdate,
   });
 
   return (
-    <div ref={setNodeRef} className={cn("transition-opacity duration-150", isDragging && "opacity-30")}>
-      <DealCard deal={deal} {...rest} dragAttrs={{ ...attributes, ...listeners }} />
+    <div
+      ref={setNodeRef}
+      className={cn("touch-none transition-opacity duration-200 ease-out", isDragging && "opacity-25")}
+    >
+      <DealCard
+        deal={deal}
+        justDropped={justDropped}
+        {...rest}
+        dragAttrs={{ ...attributes, ...listeners }}
+      />
     </div>
   );
 }
@@ -254,8 +279,8 @@ function StageColumn({ stage, index, onQuickAdd, children }) {
       style={{ "--i": Math.min(index + 2, 10) }}
       className={cn(
         studioMotion.in,
-        "flex h-full w-[320px] shrink-0 flex-col rounded-t-md border-2 border-transparent bg-[#f5f6f8] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#16171a]",
-        isOver && "border-slate-400/60 bg-slate-100 dark:border-slate-600 dark:bg-[#1e2025]",
+        "flex h-full w-[320px] shrink-0 flex-col rounded-t-md border border-transparent bg-[#f5f6f8] transition-[border-color,background-color,box-shadow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#16171a]",
+        isOver && "border-slate-400/60 bg-slate-100/90 shadow-[inset_0_0_0_1px_rgba(100,116,139,0.2)] dark:border-slate-600 dark:bg-[#1e2025]",
       )}
     >
       <div className="group/head px-3.5 pb-2.5 pt-3">
@@ -293,6 +318,7 @@ export default function PipelinePage() {
   const router = useRouter();
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
 
   const canView = hasPermission("leads:view");
   const canCreate = hasPermission("leads:create");
@@ -306,7 +332,7 @@ export default function PipelinePage() {
   );
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
 
   const [pipeline, setPipeline] = useState(null);
@@ -337,6 +363,7 @@ export default function PipelinePage() {
 
   // Drag + modals
   const [activeDeal, setActiveDeal] = useState(null);
+  const [justDroppedId, setJustDroppedId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDeal, setEditingDeal] = useState(null);
   const [defaultStageId, setDefaultStageId] = useState("");
@@ -512,13 +539,19 @@ export default function PipelinePage() {
   };
 
   const handleDelete = useCallback(async (dealId) => {
+    const ok = await confirm({
+      title: "Delete deal?",
+      description: "This deal will be removed from the pipeline board.",
+      confirmLabel: "Delete deal",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/deals/${dealId}`, auth());
       await fetchBoard();
     } catch (err) {
       setError(err.response?.data?.message || "Could not delete deal.");
     }
-  }, [auth, fetchBoard]);
+  }, [auth, fetchBoard, confirm]);
 
   const handleAdmit = useCallback(async (dealId) => {
     setAdmittingId(dealId);
@@ -996,10 +1029,15 @@ export default function PipelinePage() {
           onDragStart={({ active }) => {
             setActiveDeal(flatDeals.find((d) => d.id === active.id) || null);
           }}
+          onDragCancel={() => setActiveDeal(null)}
           onDragEnd={({ active, over }) => {
             setActiveDeal(null);
             if (!over) return;
             if (columns.some((c) => c.id === over.id)) {
+              setJustDroppedId(active.id);
+              setTimeout(() => {
+                setJustDroppedId((curr) => (curr === active.id ? null : curr));
+              }, 380);
               moveDeal(active.id, over.id);
             }
           }}
@@ -1021,6 +1059,7 @@ export default function PipelinePage() {
                     <DraggableDeal
                       key={deal.id}
                       deal={deal}
+                      justDropped={justDroppedId === deal.id}
                       canUpdate={canUpdate}
                       canDelete={canDelete}
                       canAdmit={canAdmit}
@@ -1064,13 +1103,23 @@ export default function PipelinePage() {
             </div>
           </div>
 
-          <DragOverlay>
-            {activeDeal ? (
-              <div className="w-[300px]">
-                <DealCard deal={activeDeal} canUpdate={false} canDelete={false} canAdmit={false} isOverlay />
-              </div>
-            ) : null}
-          </DragOverlay>
+          {typeof document !== "undefined" &&
+            createPortal(
+              <DragOverlay dropAnimation={DROP_ANIMATION}>
+                {activeDeal ? (
+                  <div className="w-[300px] pointer-events-none">
+                    <DealCard
+                      deal={activeDeal}
+                      canUpdate={false}
+                      canDelete={false}
+                      canAdmit={false}
+                      isOverlay
+                    />
+                  </div>
+                ) : null}
+              </DragOverlay>,
+              document.body,
+            )}
         </DndContext>
       ) : (
         <div className="flex-1 overflow-hidden p-4">

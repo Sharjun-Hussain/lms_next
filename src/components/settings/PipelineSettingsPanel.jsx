@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import api from "@/lib/axios";
  * adding/renaming/reordering/deleting stages with probability & open/won/lost types.
  */
 export function PipelineSettingsPanel({ token }) {
+  const confirm = useConfirm();
   const auth = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
     [token],
@@ -145,6 +147,12 @@ export function PipelineSettingsPanel({ token }) {
 
   const deletePipeline = async () => {
     if (!selected) return;
+    const ok = await confirm({
+      title: `Delete pipeline "${selected.name}"?`,
+      description: "All stages in this pipeline will be removed. Ensure no deals remain inside.",
+      confirmLabel: "Delete pipeline",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await api.delete(`/pipelines/${selected.id}`, auth());
@@ -212,7 +220,16 @@ export function PipelineSettingsPanel({ token }) {
 
   const deleteStage = async (stageId) => {
     if (!selected) return;
+    const stageObj = stages.find((s) => s.id === stageId);
     const fallback = stages.find((s) => s.id !== stageId);
+    const ok = await confirm({
+      title: `Delete stage "${stageObj?.name || "stage"}"?`,
+      description: fallback
+        ? `Any deals inside this stage will be moved to "${fallback.name}".`
+        : "This stage will be permanently removed.",
+      confirmLabel: "Delete stage",
+    });
+    if (!ok) return;
     const qs = fallback ? `?move_to_stage_id=${fallback.id}` : "";
     try {
       await api.delete(`/pipelines/${selected.id}/stages/${stageId}${qs}`, auth());

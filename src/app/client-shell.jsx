@@ -2,6 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-react";
 import { Toaster } from "sonner";
+import { ConfirmProvider } from "@/components/common/ConfirmDialogProvider";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import { PageLoadingBar } from "@/components/general/PageLoadingBar";
 import Providers from "./providers";
@@ -14,7 +15,9 @@ export default function ClientShell({ children }) {
       <PageLoadingBar />
       <ErrorBoundary>
         <Providers>
-          {children}
+          <ConfirmProvider>
+            {children}
+          </ConfirmProvider>
           <Toaster
             position="bottom-right"
             offset={24}

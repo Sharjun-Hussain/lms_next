@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useId, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import {
   StudioHeroBanner,
   StudioSection,
@@ -45,6 +46,7 @@ export default function LeadDetailPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
   const activityBodyId = useId();
   const dealValueId = useId();
   const msgBodyId = useId();
@@ -180,6 +182,12 @@ export default function LeadDetailPage() {
   };
 
   const deleteLead = async () => {
+    const ok = await confirm({
+      title: "Delete this lead?",
+      description: `This will remove "${lead?.name || "this lead"}" and return you to the Leads list.`,
+      confirmLabel: "Delete lead",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/leads/${id}`, authHeaders());
       router.push("/leads");

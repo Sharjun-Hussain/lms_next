@@ -3,6 +3,10 @@
 import {
   ArrowRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Copy,
   Download,
   FileSpreadsheet,
@@ -28,7 +32,8 @@ import {
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { QRCodeSVG } from "qrcode.react";
-import { useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import {
   StudioHeroBanner,
@@ -81,9 +86,159 @@ const PRIORITY_BADGE = {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1";
 
+/**
+ * Memoized row so changing one lead's status or counselor ONLY updates and
+ * re-renders that single row — zero full-table fetch, zero flash.
+ */
+const LeadTableRow = memo(function LeadTableRow({
+  lead,
+  selected,
+  users,
+  canUpdate,
+  canDelete,
+  onToggleSelect,
+  onStatusChange,
+  onAssignChange,
+  onEdit,
+  onDelete,
+}) {
+  return (
+    <TableRow>
+      <TableCell>
+        <Checkbox
+          checked={selected}
+          onCheckedChange={() => onToggleSelect(lead.id)}
+          aria-label={`Select ${lead.name}`}
+        />
+      </TableCell>
+      <TableCell>
+        <Link
+          href={`/leads/${lead.id}`}
+          className="font-semibold text-foreground hover:text-[#6a2ff0] dark:hover:text-[#c3a6ff]"
+        >
+          {lead.name}
+        </Link>
+        <div className="text-xs text-muted-foreground">
+          {lead.course_interest_text || lead.campaign || "-"}
+        </div>
+      </TableCell>
+      <TableCell>
+        <div className="flex flex-col gap-0.5 text-xs">
+          {lead.phone && (
+            <span className="flex items-center gap-1 font-mono">
+              <Phone className="size-3 text-emerald-600" />
+              {lead.phone}
+            </span>
+          )}
+          {lead.email && (
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <Mail className="size-3" />
+              {lead.email}
+            </span>
+          )}
+        </div>
+      </TableCell>
+      <TableCell>
+        <Badge variant="outline">{lead.source}</Badge>
+      </TableCell>
+      <TableCell>
+        {canUpdate ? (
+          <Select
+            value={lead.status}
+            onValueChange={(v) => onStatusChange(lead.id, v)}
+          >
+            <SelectTrigger className="h-8 w-32 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="new">New</SelectItem>
+              <SelectItem value="contacted">Contacted</SelectItem>
+              <SelectItem value="qualified">Qualified</SelectItem>
+              <SelectItem value="won">Won</SelectItem>
+              <SelectItem value="lost">Lost</SelectItem>
+            </SelectContent>
+          </Select>
+        ) : (
+          <Badge variant={STATUS_BADGE[lead.status] || "outline"}>
+            {lead.status}
+          </Badge>
+        )}
+      </TableCell>
+      <TableCell>
+        <Badge variant={PRIORITY_BADGE[lead.priority] || "slate"}>
+          {lead.priority}
+        </Badge>
+      </TableCell>
+      <TableCell>
+        {canUpdate ? (
+          <Select
+            value={lead.assignee_id || "unassigned"}
+            onValueChange={(v) => onAssignChange(lead.id, v)}
+          >
+            <SelectTrigger className="h-8 w-48 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent searchable searchPlaceholder="Search counselor...">
+              <SelectItem value="unassigned">Unassigned</SelectItem>
+              {users.map((u) => (
+                <SelectItem key={u.id} value={u.id}>
+                  {u.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="text-xs">{lead.assignee?.name || "Unassigned"}</span>
+        )}
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="inline-flex items-center gap-0.5">
+          {lead.phone && (
+            <Button size="icon" variant="ghost" asChild aria-label="WhatsApp">
+              <a
+                href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MessageCircle className="size-4 text-emerald-600" />
+              </a>
+            </Button>
+          )}
+          {canUpdate && (
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => onEdit(lead)}
+              aria-label="Edit lead"
+            >
+              <Pencil className="size-4" />
+            </Button>
+          )}
+          {canDelete && (
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => onDelete(lead.id)}
+              aria-label="Delete lead"
+            >
+              <Trash2 className="size-4 text-red-500" />
+            </Button>
+          )}
+          <Button size="icon" variant="ghost" asChild aria-label="Open lead">
+            <Link href={`/leads/${lead.id}`}>
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+});
+
 export default function LeadsPage() {
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
 
   const canView = hasPermission("leads:view");
   const canCreate = hasPermission("leads:create");
@@ -107,13 +262,25 @@ export default function LeadsPage() {
   const [error, setError] = useState("");
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
+
+  // Debounce search so typing does not fire a DB query on every keystroke
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -134,28 +301,37 @@ export default function LeadsPage() {
     if (msg) toast.success(msg);
   };
 
+  const fetchStats = useCallback(async () => {
+    if (!token || !canView) return;
+    const statsRes = await api.get("/leads/stats", auth()).catch(() => ({ data: { data: null } }));
+    if (statsRes?.data?.data) setStats(statsRes.data.data);
+  }, [token, canView, auth]);
+
   const fetchLeads = useCallback(
     async (pageNo = 1) => {
       if (!token || !canView) return;
       setLoading(true);
       setError("");
       try {
-        const params = new URLSearchParams({ page: String(pageNo), size: "15" });
-        if (search.trim()) params.set("search", search.trim());
+        const params = new URLSearchParams({
+          page: String(pageNo),
+          size: String(pageSize),
+          sort: sortBy,
+        });
+        if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
         if (statusFilter !== "all") params.set("status", statusFilter);
         if (sourceFilter !== "all") params.set("source", sourceFilter);
         if (priorityFilter !== "all") params.set("priority", priorityFilter);
         if (assigneeFilter !== "all") params.set("assignee_id", assigneeFilter);
 
-        const [leadsRes, statsRes] = await Promise.all([
-          api.get(`/leads?${params.toString()}`, auth()),
-          api.get("/leads/stats", auth()).catch(() => ({ data: { data: null } })),
-        ]);
+        const leadsRes = await api.get(`/leads?${params.toString()}`, auth());
         const payload = leadsRes.data?.data || {};
+        const nextTotal = Number(payload.pagination?.total ?? 0);
+        const nextPages = Math.max(1, Number(payload.pagination?.pages ?? Math.ceil(nextTotal / pageSize)));
         setLeads(payload.data || []);
-        setTotal(payload.pagination?.total || 0);
-        setPages(payload.pagination?.pages || 1);
-        setStats(statsRes.data?.data || null);
+        setTotal(nextTotal);
+        setPages(nextPages);
+        if (pageNo > nextPages) setPage(nextPages);
         setSelectedIds([]);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load leads.");
@@ -163,12 +339,16 @@ export default function LeadsPage() {
         setLoading(false);
       }
     },
-    [token, canView, search, statusFilter, sourceFilter, priorityFilter, assigneeFilter, auth],
+    [token, canView, pageSize, sortBy, debouncedSearch, statusFilter, sourceFilter, priorityFilter, assigneeFilter, auth],
   );
 
   useEffect(() => {
     fetchLeads(page);
   }, [fetchLeads, page]);
+
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
 
   useEffect(() => {
     if (!token || !canView) return;
@@ -183,59 +363,122 @@ export default function LeadsPage() {
     });
   }, [token, canView, auth]);
 
-  const toggleSelect = (id) => {
+  const toggleSelect = useCallback((id) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
-  };
+  }, []);
 
-  const toggleSelectAll = () => {
-    if (selectedIds.length === leads.length) setSelectedIds([]);
-    else setSelectedIds(leads.map((l) => l.id));
-  };
+  const toggleSelectAll = useCallback(() => {
+    setSelectedIds((prev) =>
+      prev.length === leads.length ? [] : leads.map((l) => l.id),
+    );
+  }, [leads]);
+
+  const handleEditLead = useCallback((lead) => {
+    setEditingLead(lead);
+    setFormModalOpen(true);
+  }, []);
 
   const runBulk = async (action, value = null) => {
     if (!selectedIds.length) return;
     try {
       await api.post("/leads/bulk", { ids: selectedIds, action, value }, auth());
       flash(`Updated ${selectedIds.length} lead(s).`);
-      await fetchLeads(page);
+      await Promise.all([fetchLeads(page), fetchStats()]);
     } catch (err) {
-      setError(err.response?.data?.message || "Bulk action failed.");
+      toast.error(err.response?.data?.message || "Bulk action failed.");
     }
   };
 
-  const inlineStatus = async (leadId, status) => {
-    try {
-      await api.patch(`/leads/${leadId}/status`, { status }, auth());
-      await fetchLeads(page);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not update status.");
-    }
-  };
-
-  const inlineAssign = async (leadId, assigneeId) => {
-    try {
-      await api.put(
-        `/leads/${leadId}`,
-        { assignee_id: assigneeId === "unassigned" ? null : assigneeId },
-        auth(),
+  // Single-row optimistic status update — NO full-table refetch or spinner
+  const inlineStatus = useCallback(
+    async (leadId, status) => {
+      let prevLead = null;
+      setLeads((prev) =>
+        prev.map((l) => {
+          if (l.id !== leadId) return l;
+          prevLead = l;
+          return { ...l, status };
+        }),
       );
-      await fetchLeads(page);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not assign lead.");
-    }
-  };
+      try {
+        await api.patch(`/leads/${leadId}/status`, { status }, auth());
+        toast.success(`Status updated to ${status}.`, { id: `status-${leadId}` });
+        fetchStats();
+      } catch (err) {
+        if (prevLead) {
+          setLeads((prev) => prev.map((l) => (l.id === leadId ? prevLead : l)));
+        }
+        toast.error(err.response?.data?.message || "Could not update status.");
+      }
+    },
+    [auth, fetchStats],
+  );
 
-  const deleteLead = async (id) => {
-    try {
-      await api.delete(`/leads/${id}`, auth());
-      flash("Lead deleted.");
-      await fetchLeads(page);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not delete lead.");
-    }
-  };
+  // Single-row optimistic counselor assignment — NO full-table refetch or spinner
+  const inlineAssign = useCallback(
+    async (leadId, assigneeId) => {
+      const nextId = assigneeId === "unassigned" ? null : assigneeId;
+      const nextUser = nextId ? users.find((u) => u.id === nextId) || null : null;
+      let prevLead = null;
+      setLeads((prev) =>
+        prev.map((l) => {
+          if (l.id !== leadId) return l;
+          prevLead = l;
+          return {
+            ...l,
+            assignee_id: nextId,
+            assignee: nextUser ? { id: nextUser.id, name: nextUser.name } : null,
+          };
+        }),
+      );
+      try {
+        await api.put(`/leads/${leadId}`, { assignee_id: nextId }, auth());
+        toast.success(
+          nextUser ? `Assigned to ${nextUser.name}.` : "Lead unassigned.",
+          { id: `assign-${leadId}` },
+        );
+        fetchStats();
+      } catch (err) {
+        if (prevLead) {
+          setLeads((prev) => prev.map((l) => (l.id === leadId ? prevLead : l)));
+        }
+        toast.error(err.response?.data?.message || "Could not assign lead.");
+      }
+    },
+    [auth, users, fetchStats],
+  );
+
+  const deleteLead = useCallback(
+    async (id) => {
+      const ok = await confirm({
+        title: "Delete lead?",
+        description: "This lead will be moved to deleted records. Active conversations remain stored.",
+        confirmLabel: "Delete lead",
+      });
+      if (!ok) return;
+      let removed = null;
+      setLeads((prev) => {
+        removed = prev.find((l) => l.id === id) || null;
+        return prev.filter((l) => l.id !== id);
+      });
+      setTotal((t) => Math.max(0, t - 1));
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
+      try {
+        await api.delete(`/leads/${id}`, auth());
+        toast.success("Lead deleted.");
+        fetchStats();
+      } catch (err) {
+        if (removed) {
+          setLeads((prev) => [removed, ...prev]);
+          setTotal((t) => t + 1);
+        }
+        toast.error(err.response?.data?.message || "Could not delete lead.");
+      }
+    },
+    [auth, fetchStats, confirm],
+  );
 
   const exportCsv = async () => {
     try {
@@ -424,10 +667,7 @@ export default function LeadsPage() {
               wrapperClassName="flex-1 min-w-56"
               placeholder="Search name, phone, email, course, campaign..."
               value={search}
-              onChange={(e) => {
-                setPage(1);
-                setSearch(e.target.value);
-              }}
+              onChange={(e) => setSearch(e.target.value)}
             />
             <Select
               value={statusFilter}
@@ -496,7 +736,7 @@ export default function LeadsPage() {
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Counselor" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable searchPlaceholder="Search counselor...">
                 <SelectItem value="all">All counselors</SelectItem>
                 <SelectItem value="unassigned">Unassigned</SelectItem>
                 {users.map((u) => (
@@ -504,6 +744,26 @@ export default function LeadsPage() {
                     {u.name}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={sortBy}
+              onValueChange={(v) => {
+                setPage(1);
+                setSortBy(v);
+              }}
+            >
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder="Sort" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest first</SelectItem>
+                <SelectItem value="oldest">Oldest first</SelectItem>
+                <SelectItem value="name_asc">Name A–Z</SelectItem>
+                <SelectItem value="name_desc">Name Z–A</SelectItem>
+                <SelectItem value="priority">Priority</SelectItem>
+                <SelectItem value="status">Status</SelectItem>
               </SelectContent>
             </Select>
 
@@ -637,138 +897,19 @@ export default function LeadsPage() {
                     </TableRow>
                   ) : (
                     leads.map((lead) => (
-                      <TableRow key={lead.id}>
-                        <TableCell>
-                          <Checkbox
-                            checked={selectedIds.includes(lead.id)}
-                            onCheckedChange={() => toggleSelect(lead.id)}
-                            aria-label={`Select ${lead.name}`}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Link
-                            href={`/leads/${lead.id}`}
-                            className="font-semibold text-foreground hover:text-[#6a2ff0] dark:hover:text-[#c3a6ff]"
-                          >
-                            {lead.name}
-                          </Link>
-                          <div className="text-xs text-muted-foreground">
-                            {lead.course_interest_text || lead.campaign || "-"}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5 text-xs">
-                            {lead.phone && (
-                              <span className="flex items-center gap-1 font-mono">
-                                <Phone className="size-3 text-emerald-600" />
-                                {lead.phone}
-                              </span>
-                            )}
-                            {lead.email && (
-                              <span className="flex items-center gap-1 text-muted-foreground">
-                                <Mail className="size-3" />
-                                {lead.email}
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{lead.source}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          {canUpdate ? (
-                            <Select
-                              value={lead.status}
-                              onValueChange={(v) => inlineStatus(lead.id, v)}
-                            >
-                              <SelectTrigger className="h-8 w-32 text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="new">New</SelectItem>
-                                <SelectItem value="contacted">Contacted</SelectItem>
-                                <SelectItem value="qualified">Qualified</SelectItem>
-                                <SelectItem value="won">Won</SelectItem>
-                                <SelectItem value="lost">Lost</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <Badge variant={STATUS_BADGE[lead.status] || "outline"}>
-                              {lead.status}
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={PRIORITY_BADGE[lead.priority] || "slate"}>
-                            {lead.priority}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {canUpdate ? (
-                            <Select
-                              value={lead.assignee_id || "unassigned"}
-                              onValueChange={(v) => inlineAssign(lead.id, v)}
-                            >
-                              <SelectTrigger className="h-8 w-48 text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="unassigned">Unassigned</SelectItem>
-                                {users.map((u) => (
-                                  <SelectItem key={u.id} value={u.id}>
-                                    {u.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <span className="text-xs">{lead.assignee?.name || "Unassigned"}</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-0.5">
-                            {lead.phone && (
-                              <Button size="icon" variant="ghost" asChild aria-label="WhatsApp">
-                                <a
-                                  href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  <MessageCircle className="size-4 text-emerald-600" />
-                                </a>
-                              </Button>
-                            )}
-                            {canUpdate && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={() => {
-                                  setEditingLead(lead);
-                                  setFormModalOpen(true);
-                                }}
-                                aria-label="Edit lead"
-                              >
-                                <Pencil className="size-4" />
-                              </Button>
-                            )}
-                            {canDelete && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={() => deleteLead(lead.id)}
-                                aria-label="Delete lead"
-                              >
-                                <Trash2 className="size-4 text-red-500" />
-                              </Button>
-                            )}
-                            <Button size="icon" variant="ghost" asChild aria-label="Open lead">
-                              <Link href={`/leads/${lead.id}`}>
-                                <ArrowRight className="size-4" />
-                              </Link>
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
+                      <LeadTableRow
+                        key={lead.id}
+                        lead={lead}
+                        selected={selectedIds.includes(lead.id)}
+                        users={users}
+                        canUpdate={canUpdate}
+                        canDelete={canDelete}
+                        onToggleSelect={toggleSelect}
+                        onStatusChange={inlineStatus}
+                        onAssignChange={inlineAssign}
+                        onEdit={handleEditLead}
+                        onDelete={deleteLead}
+                      />
                     ))
                   )}
                 </TableBody>
@@ -822,17 +963,119 @@ export default function LeadsPage() {
             </div>
           )}
 
-          {pages > 1 && (
-            <div className="flex items-center justify-end gap-2">
-              <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                Previous
-              </Button>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                Page {page} of {pages}
-              </span>
-              <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-                Next
-              </Button>
+          {/* Server-side Pagination Bar */}
+          {total > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
+                <span>
+                  Showing{" "}
+                  <strong className="font-semibold text-foreground">
+                    {((page - 1) * pageSize + 1).toLocaleString()}–
+                    {Math.min(page * pageSize, total).toLocaleString()}
+                  </strong>{" "}
+                  of{" "}
+                  <strong className="font-semibold text-foreground">
+                    {total.toLocaleString()}
+                  </strong>{" "}
+                  leads
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span>Rows:</span>
+                  <Select
+                    value={String(pageSize)}
+                    onValueChange={(v) => {
+                      setPageSize(Number(v));
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="h-7 w-[72px] text-xs tabular-nums">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="15">15</SelectItem>
+                      <SelectItem value="25">25</SelectItem>
+                      <SelectItem value="50">50</SelectItem>
+                      <SelectItem value="100">100</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="size-8"
+                  aria-label="First page"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage(1)}
+                >
+                  <ChevronsLeft className="size-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="size-8"
+                  aria-label="Previous page"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+
+                {Array.from({ length: pages }, (_, i) => i + 1)
+                  .filter(
+                    (n) =>
+                      n === 1 || n === pages || Math.abs(n - page) <= 1,
+                  )
+                  .reduce((acc, n, i, arr) => {
+                    if (i > 0 && n - arr[i - 1] > 1) acc.push(`gap-${n}`);
+                    acc.push(n);
+                    return acc;
+                  }, [])
+                  .map((item) =>
+                    typeof item === "string" ? (
+                      <span
+                        key={item}
+                        className="px-1.5 text-xs text-muted-foreground"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <Button
+                        key={item}
+                        size="sm"
+                        variant={item === page ? "default" : "outline"}
+                        disabled={loading}
+                        className="h-8 min-w-8 px-2 text-xs tabular-nums"
+                        onClick={() => setPage(item)}
+                      >
+                        {item}
+                      </Button>
+                    ),
+                  )}
+
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="size-8"
+                  aria-label="Next page"
+                  disabled={page >= pages || loading}
+                  onClick={() => setPage((p) => Math.min(pages, p + 1))}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="size-8"
+                  aria-label="Last page"
+                  disabled={page >= pages || loading}
+                  onClick={() => setPage(pages)}
+                >
+                  <ChevronsRight className="size-4" />
+                </Button>
+              </div>
             </div>
           )}
         </TabsContent>

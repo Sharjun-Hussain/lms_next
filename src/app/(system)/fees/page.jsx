@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import {
   StudioHeroBanner,
@@ -78,6 +79,7 @@ function csvCell(val) {
 export default function FeesPage() {
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
 
   const canView = hasPermission("fees:view");
   const canCreate = hasPermission("fees:create");
@@ -213,6 +215,12 @@ export default function FeesPage() {
   };
 
   const deletePlan = async (id) => {
+    const ok = await confirm({
+      title: "Delete fee plan?",
+      description: "This fee plan will be permanently removed from the institute catalog.",
+      confirmLabel: "Delete plan",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/fees/plans/${id}`, auth());
       flash("success", "Fee plan deleted.");

@@ -48,6 +48,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { io } from "socket.io-client";
 import { toast } from "sonner";
 import { BlockContactModal } from "@/components/communications/BlockContactModal";
@@ -83,6 +84,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
 
@@ -159,6 +161,7 @@ export default function CommunicationsPage() {
   const { data: session } = useSession();
   const searchParams = useSearchParams();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
 
   const canView = hasPermission("communications:view");
   const canCreate = hasPermission("communications:create");
@@ -212,6 +215,7 @@ export default function CommunicationsPage() {
   const [loadingThread, setLoadingThread] = useState(false);
   const [reply, setReply] = useState("");
   const [replySubject, setReplySubject] = useState("");
+  useUnsavedChanges(Boolean(reply.trim() || replySubject.trim()));
   const [composerMode, setComposerMode] = useState("reply"); // reply | note
   const [noteMentions, setNoteMentions] = useState([]);
   const [replyTemplateKey, setReplyTemplateKey] = useState("");
@@ -803,6 +807,12 @@ export default function CommunicationsPage() {
   };
 
   const deleteTemplate = async (id) => {
+    const ok = await confirm({
+      title: "Delete message template?",
+      description: "Agents will no longer be able to insert or broadcast with this template.",
+      confirmLabel: "Delete template",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/communications/templates/${id}`, auth());
       await Promise.all([loadTemplates(), loadMeta()]);
@@ -1444,7 +1454,7 @@ export default function CommunicationsPage() {
                           <SelectTrigger className="h-7 w-40 bg-card text-[11px]">
                             <SelectValue placeholder="Assign to..." />
                           </SelectTrigger>
-                          <SelectContent>
+                          <SelectContent searchable searchPlaceholder="Search teammate...">
                             <SelectItem value="unassigned">Unassigned</SelectItem>
                             {users.map((u) => (
                               <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
@@ -1778,7 +1788,7 @@ export default function CommunicationsPage() {
                                 <SelectTrigger className="h-7 w-44 text-[11px]">
                                   <SelectValue placeholder="Mention teammate..." />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent searchable searchPlaceholder="Search teammate...">
                                   {users.map((u) => (
                                     <SelectItem key={u.id} value={u.id}>
                                       {u.name}

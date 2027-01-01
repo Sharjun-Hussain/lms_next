@@ -157,13 +157,13 @@
   }
 
   ::selection {
-    background-color: rgba(0, 0, 0, 0.1);
-    color: inherit;
+    background-color: rgba(106, 47, 240, 0.2);
+    color: #130c2e;
   }
 
   .dark ::selection {
-    background-color: rgba(255, 255, 255, 0.2);
-    color: #000000 !important;
+    background-color: rgba(124, 77, 255, 0.55);
+    color: #ffffff !important;
   }
 
   /* Ultra-thin & Premium Scrollbars */
@@ -419,8 +419,7 @@
   }
 
   .animate-page-enter {
-    animation: page-enter 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
-    will-change: opacity, transform;
+    animation: page-enter 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 }
 

@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import {
   StudioHeroBanner,
@@ -67,6 +68,7 @@ function csvCell(val) {
 export default function CertificatesPage() {
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
+  const confirm = useConfirm();
   const tplNameId = useId();
   const issuerNameId = useId();
   const issuerTitleId = useId();
@@ -242,6 +244,12 @@ export default function CertificatesPage() {
   };
 
   const deleteTemplate = async (id) => {
+    const ok = await confirm({
+      title: "Delete certificate template?",
+      description: "This template will be removed permanently. Issued certificates remain valid.",
+      confirmLabel: "Delete template",
+    });
+    if (!ok) return;
     try {
       await api.delete(`/certificates/templates/${id}`, auth());
       flash("success", "Template deleted.");

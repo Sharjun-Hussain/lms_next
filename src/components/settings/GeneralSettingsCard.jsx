@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import { StudioSection } from "@/components/design/StudioPrimitives";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,8 @@ export function GeneralSettingsCard({ token }) {
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
 
   const load = useCallback(async () => {
     if (!token || !canView) return;
@@ -85,6 +88,7 @@ export function GeneralSettingsCard({ token }) {
         upsert("general.address", form.address.trim()),
       ]);
       toast.success("Institute settings saved.");
+      setDirty(false);
     } catch (err) {
       toast.error(err.response?.data?.message || "Could not save settings.");
     } finally {
@@ -116,7 +120,11 @@ export function GeneralSettingsCard({ token }) {
           <Loader2 className="size-5 animate-spin text-[#6a2ff0]" />
         </div>
       ) : (
-        <form onSubmit={save} className="flex flex-col gap-4">
+        <form
+          onSubmit={save}
+          onChangeCapture={() => setDirty(true)}
+          className="flex flex-col gap-4"
+        >
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <StudioField label="Institute Name" className="sm:col-span-2">
               <StudioIconInput

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import {
   StudioIconTile,
@@ -88,6 +89,8 @@ export function ChannelConnectionsPanel({ token }) {
   const [loading, setLoading] = useState(false);
   const [savingKey, setSavingKey] = useState("");
   const [testingKey, setTestingKey] = useState("");
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   const showToast = useCallback((type, text) => {
     if (!text) return;
     if (type === "error") toast.error(text);
@@ -209,6 +212,7 @@ export function ChannelConnectionsPanel({ token }) {
         upsert("meta.capi_enabled", metaForm.capi_enabled, "meta", false),
       ]);
       showToast("success", "Meta Lead Ads & Pixel settings saved (secrets encrypted).");
+      setDirty(false);
       await loadAll();
     } catch (err) {
       showToast("error", err.response?.data?.message || "Failed saving Meta settings.");
@@ -230,6 +234,7 @@ export function ChannelConnectionsPanel({ token }) {
         upsert("whatsapp.record_calls_default", Boolean(waForm.record_calls_default), "whatsapp", false),
       ]);
       showToast("success", "WhatsApp Cloud API & inbox preferences saved.");
+      setDirty(false);
       await loadAll();
     } catch (err) {
       showToast("error", err.response?.data?.message || "Failed saving WhatsApp settings.");
@@ -281,6 +286,7 @@ export function ChannelConnectionsPanel({ token }) {
         upsert("telegram.allowed_chat_ids", tgForm.allowed_chat_ids.trim(), "telegram", false),
       ]);
       showToast("success", "Telegram bot settings saved.");
+      setDirty(false);
       await loadAll();
     } catch (err) {
       showToast("error", err.response?.data?.message || "Failed saving Telegram settings.");
@@ -303,7 +309,11 @@ export function ChannelConnectionsPanel({ token }) {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div
+      className="flex flex-col gap-5"
+      onInputCapture={() => setDirty(true)}
+      onChangeCapture={() => setDirty(true)}
+    >
       {/* Status overview strip */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {[
