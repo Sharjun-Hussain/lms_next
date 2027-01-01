@@ -59,6 +59,7 @@ import {
   ImageLightbox,
   MessageMediaView,
 } from "@/components/communications/ChatAttachmentTray";
+import { ContactAvatar } from "@/components/communications/ContactAvatar";
 import { ComposeMessageModal } from "@/components/communications/ComposeMessageModal";
 import { ConvertToLeadModal } from "@/components/communications/ConvertToLeadModal";
 import { LinkContactModal } from "@/components/communications/LinkContactModal";
@@ -955,7 +956,7 @@ export default function CommunicationsPage() {
   // Temporarily hidden: const tgReady = Boolean(channelStatus?.telegram?.configured);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
       {/* Compact single-row workspace header (maximizes full-screen inbox height) */}
       <div
         style={{ "--i": 0 }}
@@ -1107,7 +1108,7 @@ export default function CommunicationsPage() {
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab} className="gap-2.5">
+      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <TabsList className="shrink-0 overflow-visible">
             {showInboxTab && (
@@ -1230,14 +1231,13 @@ export default function CommunicationsPage() {
         </div>
 
         {/* ── TAB 1: TEAM INBOX ───────────────────────────────────────── */}
-        <TabsContent value="inbox">
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[370px_1fr]">
+        <TabsContent value="inbox" className="m-0 min-h-0 flex-1 flex-col data-[state=active]:flex">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[370px_1fr]">
               {/* Conversations list */}
               <StudioSection
                 index={2}
                 noPadding
-                className="flex h-[calc(100vh-204px)] min-h-[460px] flex-col"
+                className="flex h-full min-h-0 flex-col"
                 bodyClassName="flex min-h-0 flex-1 flex-col"
               >
                 <div className="flex items-center gap-2 border-b border-border p-3">
@@ -1288,80 +1288,124 @@ export default function CommunicationsPage() {
                     conversations.map((conv) => {
                       const ch = CHANNEL_STYLE[conv.channel] || CHANNEL_STYLE.whatsapp;
                       const active = selectedConv?.id === conv.id;
+                      const displayName = conv.contact_name || conv.lead?.name || conv.contact;
+                      const avatarUrl =
+                        conv.avatar_url || conv.student?.avatar_url || conv.lead?.avatar_url || null;
+                      const fullAvatar = avatarUrl
+                        ? avatarUrl.startsWith("http")
+                          ? avatarUrl
+                          : `${API_ORIGIN}${avatarUrl}`
+                        : null;
+                      const hasMetaChips =
+                        !isChannelScoped ||
+                        (conv.priority && conv.priority !== "medium") ||
+                        Boolean(conv.assignee?.name) ||
+                        Boolean(conv.lead_id) ||
+                        Boolean(conv.student_id) ||
+                        conv.status !== "open";
+
                       return (
                         <button
                           key={conv.id}
                           type="button"
                           onClick={() => openConversation(conv)}
                           className={cn(
-                            "w-full rounded-xl border p-3 text-left transition-all duration-150 cursor-pointer",
+                            "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-150 cursor-pointer",
                             active
-                              ? "border-[#6a2ff0] bg-[#6a2ff0]/8 dark:border-[#a47bff] dark:bg-[#a47bff]/12"
+                              ? "border-[#6a2ff0] bg-[#6a2ff0]/10 shadow-xs dark:border-[#a47bff]/70 dark:bg-[#a47bff]/14"
                               : "border-transparent hover:border-border hover:bg-muted/60",
                             conv.is_blocked && "opacity-75",
                           )}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              {conv.is_flagged && (
-                                <Flag className="size-3 shrink-0 fill-amber-500 text-amber-500 animate-in fade-in zoom-in-75 duration-200" />
-                              )}
-                              {conv.is_blocked && (
-                                <Ban className="size-3 shrink-0 text-red-500 animate-in fade-in zoom-in-75 duration-200" />
-                              )}
-                              {conv.is_muted && (
-                                <BellOff className="size-3 shrink-0 text-muted-foreground animate-in fade-in zoom-in-75 duration-200" />
-                              )}
-                              <span className="truncate text-[13px] font-semibold text-foreground">
-                                {conv.contact_name || conv.lead?.name || conv.contact}
+                          <ContactAvatar
+                            name={displayName}
+                            contact={conv.contact}
+                            channel={conv.channel}
+                            avatarUrl={fullAvatar}
+                            size="md"
+                          />
+
+                          <div className="min-w-0 flex-1">
+                            {/* Line 1: Name + Time */}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                {conv.is_flagged && (
+                                  <Flag className="size-3 shrink-0 fill-amber-500 text-amber-500 animate-in fade-in zoom-in-75 duration-200" />
+                                )}
+                                {conv.is_blocked && (
+                                  <Ban className="size-3 shrink-0 text-red-500 animate-in fade-in zoom-in-75 duration-200" />
+                                )}
+                                {conv.is_muted && (
+                                  <BellOff className="size-3 shrink-0 text-muted-foreground animate-in fade-in zoom-in-75 duration-200" />
+                                )}
+                                <span className="truncate text-[13.5px] font-semibold leading-tight text-foreground">
+                                  {displayName}
+                                </span>
+                              </div>
+                              <span
+                                className={cn(
+                                  "shrink-0 text-[10.5px] tabular-nums",
+                                  conv.unread_count > 0
+                                    ? "font-semibold text-emerald-500"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {fmtRelative(conv.last_message_at || conv.updated_at)}
                               </span>
                             </div>
-                            <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
-                              {fmtRelative(conv.last_message_at || conv.updated_at)}
-                            </span>
-                          </div>
-                          {conv.last_message_preview && (
-                            <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                              {conv.last_message_preview}
-                            </p>
-                          )}
-                          <div className="mt-1.5 flex items-center justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-1 flex-wrap">
-                              <Badge variant={ch.badge} className="px-1.5 py-0 text-[9.5px]">
-                                {ch.label}
-                              </Badge>
-                              {conv.priority && conv.priority !== "medium" && (
-                                <Badge
-                                  variant={(PRIORITY_STYLE[conv.priority] || PRIORITY_STYLE.medium).badge}
-                                  className="px-1.5 py-0 text-[9.5px] animate-in fade-in zoom-in-75 duration-200"
-                                >
-                                  {conv.priority}
-                                </Badge>
-                              )}
-                              {conv.assignee?.name && (
-                                <span className="truncate text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff] animate-in fade-in duration-200">
-                                  @{conv.assignee.name.split(" ")[0]}
+
+                            {/* Line 2: Preview + Unread badge */}
+                            <div className="mt-0.5 flex items-center justify-between gap-2">
+                              <p className="min-w-0 flex-1 truncate text-[12px] leading-snug text-muted-foreground">
+                                {conv.last_message_preview || "No messages yet"}
+                              </p>
+                              {conv.unread_count > 0 && (
+                                <span className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 text-[10px] font-bold text-white tabular-nums animate-in fade-in zoom-in-75 duration-200">
+                                  {conv.unread_count}
                                 </span>
                               )}
-                              {conv.lead_id && (
-                                <Badge variant="success" className="px-1 py-0 text-[9px] animate-in fade-in zoom-in-75 duration-200">Lead</Badge>
-                              )}
-                              {conv.student_id && (
-                                <Badge variant="info" className="px-1 py-0 text-[9px] animate-in fade-in zoom-in-75 duration-200">Student</Badge>
-                              )}
                             </div>
-                            <div className="flex shrink-0 items-center gap-1">
-                              {conv.status !== "open" && (
-                                <Badge variant="slate" className="px-1.5 py-0 text-[9.5px] capitalize animate-in fade-in zoom-in-75 duration-200">
-                                  {conv.status}
-                                </Badge>
-                              )}
-                              {conv.unread_count > 0 && (
-                                <Badge className="px-1.5 py-0 text-[10px] tabular-nums animate-in fade-in zoom-in-75 duration-200">
-                                  {conv.unread_count}
-                                </Badge>
-                              )}
-                            </div>
+
+                            {/* Line 3: Compact metadata chips (only when relevant) */}
+                            {hasMetaChips && (
+                              <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                                <div className="flex min-w-0 flex-wrap items-center gap-1">
+                                  {!isChannelScoped && (
+                                    <Badge variant={ch.badge} className="px-1.5 py-0 text-[9.5px]">
+                                      {ch.label}
+                                    </Badge>
+                                  )}
+                                  {conv.priority && conv.priority !== "medium" && (
+                                    <Badge
+                                      variant={(PRIORITY_STYLE[conv.priority] || PRIORITY_STYLE.medium).badge}
+                                      className="px-1.5 py-0 text-[9.5px] animate-in fade-in zoom-in-75 duration-200"
+                                    >
+                                      {conv.priority}
+                                    </Badge>
+                                  )}
+                                  {conv.lead_id && (
+                                    <Badge variant="success" className="px-1.5 py-0 text-[9px] animate-in fade-in zoom-in-75 duration-200">
+                                      Lead
+                                    </Badge>
+                                  )}
+                                  {conv.student_id && (
+                                    <Badge variant="info" className="px-1.5 py-0 text-[9px] animate-in fade-in zoom-in-75 duration-200">
+                                      Student
+                                    </Badge>
+                                  )}
+                                  {conv.assignee?.name && (
+                                    <span className="truncate text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff] animate-in fade-in duration-200">
+                                      @{conv.assignee.name.split(" ")[0]}
+                                    </span>
+                                  )}
+                                </div>
+                                {conv.status !== "open" && (
+                                  <Badge variant="slate" className="shrink-0 px-1.5 py-0 text-[9.5px] capitalize animate-in fade-in zoom-in-75 duration-200">
+                                    {conv.status}
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </button>
                       );
@@ -1374,7 +1418,7 @@ export default function CommunicationsPage() {
               <StudioSection
                 index={3}
                 noPadding
-                className="flex h-[calc(100vh-204px)] min-h-[460px] flex-col"
+                className="flex h-full min-h-0 flex-col"
                 bodyClassName="flex min-h-0 flex-1 flex-col"
               >
                 {!selectedConv ? (
@@ -1391,28 +1435,41 @@ export default function CommunicationsPage() {
                   </div>
                 ) : (
                   <>
-                    {/* Header Row 1: Contact + Primary Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-4 py-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <StudioIconTile
-                          icon={(CHANNEL_STYLE[selectedConv.channel] || CHANNEL_STYLE.whatsapp).icon}
-                          tone={(CHANNEL_STYLE[selectedConv.channel] || CHANNEL_STYLE.whatsapp).tone}
+                    {/* Single-row compact chat header */}
+                    <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <ContactAvatar
+                          name={selectedConv.contact_name || selectedConv.lead?.name}
+                          contact={selectedConv.contact}
+                          channel={selectedConv.channel}
+                          avatarUrl={
+                            (() => {
+                              const raw =
+                                selectedConv.avatar_url ||
+                                selectedConv.student?.avatar_url ||
+                                selectedConv.lead?.avatar_url ||
+                                null;
+                              if (!raw) return null;
+                              return raw.startsWith("http") ? raw : `${API_ORIGIN}${raw}`;
+                            })()
+                          }
+                          size="sm"
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="truncate text-[14px] font-semibold text-foreground">
+                            <span className="truncate text-[13.5px] font-semibold leading-tight text-foreground">
                               {selectedConv.contact_name ||
                                 selectedConv.lead?.name ||
                                 selectedConv.contact}
                             </span>
                             {selectedConv.is_blocked && (
-                              <Badge variant="destructive" className="text-[9.5px]">Blocked</Badge>
+                              <Badge variant="destructive" className="px-1.5 py-0 text-[9px]">Blocked</Badge>
                             )}
                             {selectedConv.is_spam && (
-                              <Badge variant="orange" className="text-[9.5px]">Spam</Badge>
+                              <Badge variant="orange" className="px-1.5 py-0 text-[9px]">Spam</Badge>
                             )}
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <div className="flex items-center gap-1.5 text-[10.5px] leading-tight text-muted-foreground">
                             <span className="capitalize">{selectedConv.channel}</span>
                             <span>·</span>
                             <span className="font-mono">{selectedConv.contact}</span>
@@ -1421,12 +1478,12 @@ export default function CommunicationsPage() {
                                 <span>·</span>
                                 <span
                                   className={cn(
-                                    "inline-flex items-center gap-1 font-medium",
+                                    "inline-flex items-center gap-0.5 font-medium",
                                     isInside24hWindow(selectedConv) ? "text-emerald-600" : "text-amber-600",
                                   )}
                                 >
-                                  <Clock className="size-3" />
-                                  {isInside24hWindow(selectedConv) ? "24h window open" : "Template required"}
+                                  <Clock className="size-2.5" />
+                                  {isInside24hWindow(selectedConv) ? "24h" : "Template"}
                                 </span>
                               </>
                             )}
@@ -1435,11 +1492,124 @@ export default function CommunicationsPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {canUpdate && (
+                          <>
+                            <Select
+                              value={selectedConv.assignee_id || "unassigned"}
+                              onValueChange={(v) => assignConversation(selectedConv, v)}
+                            >
+                              <SelectTrigger className="h-7 w-32 bg-card px-2 text-[11px]">
+                                <SelectValue placeholder="Assign..." />
+                              </SelectTrigger>
+                              <SelectContent searchable searchPlaceholder="Search teammate...">
+                                <SelectItem value="unassigned">Unassigned</SelectItem>
+                                {users.map((u) => (
+                                  <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
+                            <Select
+                              value={selectedConv.status}
+                              onValueChange={(v) => updateConvMeta(selectedConv, { status: v }, `Status set to ${v}.`)}
+                            >
+                              <SelectTrigger className="h-7 w-24 bg-card px-2 text-[11px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="open">Open</SelectItem>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="snoozed">Snoozed</SelectItem>
+                                <SelectItem value="closed">Closed</SelectItem>
+                              </SelectContent>
+                            </Select>
+
+                            <Select
+                              value={selectedConv.priority || "medium"}
+                              onValueChange={(v) => updateConvMeta(selectedConv, { priority: v }, `Priority set to ${v}.`)}
+                            >
+                              <SelectTrigger className="h-7 w-[86px] bg-card px-2 text-[11px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="low">Low</SelectItem>
+                                <SelectItem value="medium">Medium</SelectItem>
+                                <SelectItem value="high">High</SelectItem>
+                                <SelectItem value="urgent">Urgent</SelectItem>
+                              </SelectContent>
+                            </Select>
+
+                            <Button
+                              size="sm"
+                              variant={selectedConv.is_flagged ? "default" : "outline"}
+                              title={selectedConv.is_flagged ? "Clear flag" : "Flag conversation"}
+                              aria-label={selectedConv.is_flagged ? "Clear flag" : "Flag conversation"}
+                              className={cn(
+                                "h-7 w-7 p-0",
+                                selectedConv.is_flagged && "bg-amber-500 text-white hover:bg-amber-600",
+                              )}
+                              onClick={() =>
+                                updateConvMeta(
+                                  selectedConv,
+                                  { is_flagged: !selectedConv.is_flagged },
+                                  !selectedConv.is_flagged ? "Conversation flagged." : "Flag cleared.",
+                                )
+                              }
+                            >
+                              <Flag className="size-3" />
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 w-7 p-0"
+                              title={selectedConv.is_muted ? "Unmute notifications" : "Mute notifications"}
+                              aria-label={selectedConv.is_muted ? "Unmute notifications" : "Mute notifications"}
+                              onClick={() =>
+                                updateConvMeta(
+                                  selectedConv,
+                                  { is_muted: !selectedConv.is_muted },
+                                  selectedConv.is_muted ? "Notifications unmuted." : "Notifications muted.",
+                                )
+                              }
+                            >
+                              {selectedConv.is_muted ? <BellOff className="size-3" /> : <Bell className="size-3" />}
+                            </Button>
+
+                            {(selectedConv.labels || []).map((lbl) => (
+                              <span
+                                key={lbl}
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-[#6a2ff0]/25 bg-[#6a2ff0]/10 px-2 text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff]"
+                              >
+                                <Tag className="size-2.5" />
+                                {lbl}
+                                <button
+                                  type="button"
+                                  onClick={() => removeLabel(lbl)}
+                                  className="hover:text-red-500 cursor-pointer"
+                                >
+                                  <X className="size-2.5" />
+                                </button>
+                              </span>
+                            ))}
+                            <form onSubmit={addLabel} className="inline-flex items-center">
+                              <Input
+                                className="h-7 w-20 bg-card px-2 text-[10.5px]"
+                                placeholder="+ label"
+                                value={labelDraft}
+                                onChange={(e) => setLabelDraft(e.target.value)}
+                              />
+                            </form>
+                          </>
+                        )}
+
+                        <span className="mx-0.5 h-4 w-px bg-border/80 hidden sm:inline-block" />
+
                         {/* Lead / Student actions */}
                         {selectedConv.lead?.id ? (
-                          <Button size="sm" variant="outline" className="h-8 text-xs" asChild>
+                          <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" asChild>
                             <Link href={`/leads/${selectedConv.lead.id}`}>
-                              View Lead
+                              Lead
                               <ExternalLink className="size-3" />
                             </Link>
                           </Button>
@@ -1447,18 +1617,18 @@ export default function CommunicationsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-8 text-xs border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                            className="h-7 px-2.5 text-[11px] border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
                             onClick={() => setConvertModalOpen(true)}
                           >
-                            <UserPlus className="size-3.5" />
-                            Convert to Lead
+                            <UserPlus className="size-3" />
+                            Convert
                           </Button>
                         ) : null}
 
                         {selectedConv.student?.id && (
-                          <Button size="sm" variant="outline" className="h-8 text-xs" asChild>
+                          <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" asChild>
                             <Link href={`/students/${selectedConv.student.id}`}>
-                              <GraduationCap className="size-3.5" />
+                              <GraduationCap className="size-3" />
                               Student
                             </Link>
                           </Button>
@@ -1468,8 +1638,9 @@ export default function CommunicationsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-8 px-2"
+                            className="h-7 w-7 p-0"
                             title="Link existing Lead or Student"
+                            aria-label="Link existing Lead or Student"
                             onClick={() => setLinkModalOpen(true)}
                           >
                             <Link2 className="size-3.5" />
@@ -1481,13 +1652,14 @@ export default function CommunicationsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-8 text-xs"
+                            className="h-7 w-7 p-0"
                             disabled={!waCapabilities?.enabled || callingNow || selectedConv.is_blocked}
                             title={
                               waCapabilities?.enabled
                                 ? "Start WhatsApp call (with recording option)"
                                 : waCapabilities?.reason || "Calling not enabled on this Meta WhatsApp number"
                             }
+                            aria-label={waCapabilities?.enabled ? "Start WhatsApp call" : "Calling disabled in Meta"}
                             onClick={() => startWhatsAppCall(selectedConv)}
                           >
                             {waCapabilities?.enabled ? (
@@ -1495,7 +1667,6 @@ export default function CommunicationsPage() {
                             ) : (
                               <PhoneOff className="size-3.5 text-muted-foreground" />
                             )}
-                            {waCapabilities?.enabled ? "Call" : "Calling Off"}
                           </Button>
                         )}
 
@@ -1505,7 +1676,7 @@ export default function CommunicationsPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-8 text-xs"
+                              className="h-7 px-2 text-[11px]"
                               onClick={() => unblockConversation(selectedConv)}
                             >
                               Unblock
@@ -1514,8 +1685,9 @@ export default function CommunicationsPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-8 px-2 text-red-600 hover:bg-red-500/10 hover:text-red-700"
+                              className="h-7 w-7 p-0 text-red-600 hover:bg-red-500/10 hover:text-red-700"
                               title="Block / Mark Spam"
+                              aria-label="Block / Mark Spam"
                               onClick={() => setBlockModalOpen(true)}
                             >
                               <Ban className="size-3.5" />
@@ -1524,119 +1696,6 @@ export default function CommunicationsPage() {
                         )}
                       </div>
                     </div>
-
-                    {/* Header Row 2: Assignment, Status, Priority, Flag, Mute, Labels */}
-                    {canUpdate && (
-                      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-2">
-                        <Select
-                          value={selectedConv.assignee_id || "unassigned"}
-                          onValueChange={(v) => assignConversation(selectedConv, v)}
-                        >
-                          <SelectTrigger className="h-7 w-40 bg-card text-[11px]">
-                            <SelectValue placeholder="Assign to..." />
-                          </SelectTrigger>
-                          <SelectContent searchable searchPlaceholder="Search teammate...">
-                            <SelectItem value="unassigned">Unassigned</SelectItem>
-                            {users.map((u) => (
-                              <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-
-                        <Select
-                          value={selectedConv.status}
-                          onValueChange={(v) => updateConvMeta(selectedConv, { status: v }, `Status set to ${v}.`)}
-                        >
-                          <SelectTrigger className="h-7 w-28 bg-card text-[11px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="open">Open</SelectItem>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="snoozed">Snoozed</SelectItem>
-                            <SelectItem value="closed">Closed</SelectItem>
-                          </SelectContent>
-                        </Select>
-
-                        <Select
-                          value={selectedConv.priority || "medium"}
-                          onValueChange={(v) => updateConvMeta(selectedConv, { priority: v }, `Priority set to ${v}.`)}
-                        >
-                          <SelectTrigger className="h-7 w-24 bg-card text-[11px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="low">Low</SelectItem>
-                            <SelectItem value="medium">Medium</SelectItem>
-                            <SelectItem value="high">High</SelectItem>
-                            <SelectItem value="urgent">Urgent</SelectItem>
-                          </SelectContent>
-                        </Select>
-
-                        <Button
-                          size="sm"
-                          variant={selectedConv.is_flagged ? "default" : "outline"}
-                          className={cn(
-                            "h-7 px-2 text-[11px]",
-                            selectedConv.is_flagged && "bg-amber-500 text-white hover:bg-amber-600",
-                          )}
-                          onClick={() =>
-                            updateConvMeta(
-                              selectedConv,
-                              { is_flagged: !selectedConv.is_flagged },
-                              !selectedConv.is_flagged ? "Conversation flagged." : "Flag cleared.",
-                            )
-                          }
-                        >
-                          <Flag className="size-3" />
-                          {selectedConv.is_flagged ? "Flagged" : "Flag"}
-                        </Button>
-
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-[11px]"
-                          title={selectedConv.is_muted ? "Unmute notifications" : "Mute notifications"}
-                          onClick={() =>
-                            updateConvMeta(
-                              selectedConv,
-                              { is_muted: !selectedConv.is_muted },
-                              selectedConv.is_muted ? "Notifications unmuted." : "Notifications muted.",
-                            )
-                          }
-                        >
-                          {selectedConv.is_muted ? <BellOff className="size-3" /> : <Bell className="size-3" />}
-                        </Button>
-
-                        {/* Inline Labels */}
-                        <div className="flex flex-wrap items-center gap-1 ml-auto">
-                          {(selectedConv.labels || []).map((lbl) => (
-                            <span
-                              key={lbl}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#6a2ff0]/25 bg-[#6a2ff0]/10 px-2 py-0.5 text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff]"
-                            >
-                              <Tag className="size-2.5" />
-                              {lbl}
-                              <button
-                                type="button"
-                                onClick={() => removeLabel(lbl)}
-                                className="hover:text-red-500 cursor-pointer"
-                              >
-                                <X className="size-2.5" />
-                              </button>
-                            </span>
-                          ))}
-                          <form onSubmit={addLabel} className="inline-flex items-center">
-                            <Input
-                              className="h-7 w-24 bg-card px-2 text-[10.5px]"
-                              placeholder="+ label"
-                              value={labelDraft}
-                              onChange={(e) => setLabelDraft(e.target.value)}
-                            />
-                          </form>
-                        </div>
-                      </div>
-                    )}
 
                     {/* Blocked Banner */}
                     {selectedConv.is_blocked && (
@@ -2006,12 +2065,11 @@ export default function CommunicationsPage() {
                   </>
                 )}
               </StudioSection>
-            </div>
           </div>
         </TabsContent>
 
         {/* ── TAB 1B: WHATSAPP CALLS & RECORDINGS ─────────────────────── */}
-        <TabsContent value="calls">
+        <TabsContent value="calls" className="m-0 min-h-0 flex-1 overflow-y-auto pb-2">
           <CallLogsPanel
             token={token}
             capabilities={waCapabilities}
@@ -2024,7 +2082,7 @@ export default function CommunicationsPage() {
         </TabsContent>
 
         {/* ── TAB 2: OUTBOX ───────────────────────────────────────────── */}
-        <TabsContent value="outbox">
+        <TabsContent value="outbox" className="m-0 min-h-0 flex-1 overflow-y-auto pb-2">
           <StudioSection
             index={2}
             title="Outbound Delivery Log"
@@ -2251,7 +2309,7 @@ export default function CommunicationsPage() {
         </TabsContent>
 
         {/* ── TAB 3: TEMPLATES ────────────────────────────────────────── */}
-        <TabsContent value="templates" className="flex flex-col gap-4">
+        <TabsContent value="templates" className="m-0 min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-2 data-[state=active]:flex">
           <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-border bg-card p-3.5">
             <div className="relative min-w-52 flex-1 max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

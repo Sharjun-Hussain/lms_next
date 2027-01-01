@@ -62,18 +62,30 @@ function ShellContent({ children }) {
 
   if (status === "unauthenticated") return null;
 
+  const isViewportLocked = pathname === "/communications";
+
   // Standard Dashboard Screens
   return (
     <div className="flex h-screen w-full bg-background text-foreground font-sans selection:bg-[#6a2ff0] selection:text-white transition-colors duration-500 overflow-hidden">
       <Suspense fallback={null}>
         <CustomSidebar />
       </Suspense>
-      <div className="flex-1 flex flex-col min-w-0 relative">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
         <SystemBreadcrumb />
-        <main className="flex-1 overflow-y-auto scroll-smooth thin-scrollbar">
+        <main
+          className={
+            isViewportLocked
+              ? "flex-1 flex flex-col min-h-0 overflow-hidden"
+              : "flex-1 overflow-y-auto scroll-smooth thin-scrollbar"
+          }
+        >
           <div
             key={pathname}
-            className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 animate-page-enter"
+            className={
+              isViewportLocked
+                ? "mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col px-3 py-2.5 sm:px-5 animate-page-enter"
+                : "mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 animate-page-enter"
+            }
           >
             {children}
           </div>
