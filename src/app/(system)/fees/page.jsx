@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Ban,
   Banknote,
+  BookOpen,
   CreditCard,
   Download,
   FilePlus2,
@@ -27,6 +28,7 @@ import {
   StudioSection,
   studioMotion,
 } from "@/components/design/StudioPrimitives";
+import { BulkInvoiceModal } from "@/components/fees/BulkInvoiceModal";
 import {
   FeePlanModal,
   GlobalCreateInvoiceModal,
@@ -110,6 +112,7 @@ export default function FeesPage() {
   const [payInvoice, setPayInvoice] = useState(null);
   const [newInvoiceOpen, setNewInvoiceOpen] = useState(false);
   const [newPlanOpen, setNewPlanOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const flash = useCallback((type, text) => {
     if (!text) return;
@@ -272,6 +275,15 @@ export default function FeesPage() {
               >
                 <Plus className="size-4" />
                 New Plan
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setBulkOpen(true)}
+                className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              >
+                <BookOpen className="size-4" />
+                Bulk Invoices
               </Button>
               <Button
                 size="sm"
@@ -572,6 +584,13 @@ export default function FeesPage() {
         open={newPlanOpen}
         onOpenChange={setNewPlanOpen}
         programs={programs}
+        token={token}
+        onSaved={(msg) => { flash("success", msg); loadAll(); }}
+      />
+      <BulkInvoiceModal
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        plans={plans}
         token={token}
         onSaved={(msg) => { flash("success", msg); loadAll(); }}
       />
