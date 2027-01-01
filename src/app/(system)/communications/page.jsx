@@ -58,7 +58,6 @@ import { ConvertToLeadModal } from "@/components/communications/ConvertToLeadMod
 import { LinkContactModal } from "@/components/communications/LinkContactModal";
 import { TemplateFormModal } from "@/components/communications/TemplateFormModal";
 import {
-  StudioHeroBanner,
   StudioIconTile,
   StudioSection,
   studioMotion,
@@ -875,185 +874,163 @@ export default function CommunicationsPage() {
   // Temporarily hidden: const tgReady = Boolean(channelStatus?.telegram?.configured);
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* CoDesk animated hero banner */}
-      <StudioHeroBanner
-        eyebrow={activeChannelMeta ? `${activeChannelMeta.label} Channel` : "Omnichannel Messaging"}
-        title={activeChannelMeta ? `${activeChannelMeta.label} Inbox` : "Communications Hub"}
-        subtitle={
-          activeChannelMeta
-            ? `Dedicated ${activeChannelMeta.label} team inbox — assign agents, internal notes, flag, block, convert to leads.`
-            : "Two-way WhatsApp & Telegram inbox, outbound delivery logs, broadcasts, and reusable templates."
-        }
-        icon={activeChannelMeta ? activeChannelMeta.icon : MessageSquare}
-        actions={
-          <>
-            {canOverview && (
-              <Button
-                size="sm"
-                variant="outline"
-                asChild
-                className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              >
-                <Link href="/communications/overview">
-                  <BarChart3 className="size-4" />
-                  Overview
-                </Link>
-              </Button>
-            )}
+    <div className="flex flex-col gap-3">
+      {/* Compact single-row workspace header (maximizes full-screen inbox height) */}
+      <div
+        style={{ "--i": 0 }}
+        className={cn(
+          studioMotion.in,
+          "flex flex-wrap items-center justify-between gap-2.5 border-b border-border/80 pb-2.5",
+        )}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <StudioIconTile
+            icon={activeChannelMeta ? activeChannelMeta.icon : MessageSquare}
+            tone={activeChannelMeta?.tone || "emerald"}
+            size="sm"
+          />
+          <h1 className="truncate text-[17px] font-semibold tracking-tight text-foreground">
+            {activeChannelMeta ? `${activeChannelMeta.label} Inbox` : "Communications Hub"}
+          </h1>
+
+          {(!isChannelScoped || urlChannel === "whatsapp") && (
+            <Link
+              href="/settings?tab=channels"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open WhatsApp settings in a new tab"
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
+                waReady
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400"
+                  : "border-amber-500/25 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-400",
+              )}
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  waReady ? "bg-emerald-500" : "bg-amber-500",
+                )}
+              />
+              {waReady ? "Connected" : "Setup required"}
+            </Link>
+          )}
+          {urlChannel === "whatsapp" && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              {waCapabilities?.enabled ? (
+                <PhoneCall className="size-3 text-emerald-500" />
+              ) : (
+                <PhoneOff className="size-3 text-muted-foreground" />
+              )}
+              {waCapabilities?.enabled ? "Calling on" : "Calling off"}
+            </span>
+          )}
+          {(!isChannelScoped || urlChannel === "sms") && (
+            <Link
+              href="/settings?tab=email_sms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Settings className="size-3" />
+              {urlChannel === "sms" ? "SMS Settings" : "SMS"}
+            </Link>
+          )}
+          {urlChannel === "meta" && (
+            <Link
+              href="/settings?tab=channels"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Settings className="size-3" />
+              Meta Settings
+            </Link>
+          )}
+          {stats && (
+            <div className="hidden items-center gap-x-2.5 border-l border-border/80 pl-2.5 text-[11.5px] text-muted-foreground tabular-nums xl:flex">
+              <span className="inline-flex items-center gap-1">
+                <Send className="size-3 text-[#6a2ff0]" />
+                <strong className="font-semibold text-foreground">
+                  {stats.total_messages.toLocaleString()}
+                </strong>
+                <span>outbound</span>
+              </span>
+              <span className="text-border">•</span>
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="size-3 text-emerald-500" />
+                <strong className="font-semibold text-foreground">
+                  {stats.delivery_rate}%
+                </strong>
+                <span>delivered</span>
+              </span>
+              <span className="text-border">•</span>
+              <span className="inline-flex items-center gap-1">
+                <Inbox className="size-3 text-sky-500" />
+                <strong className="font-semibold text-foreground">
+                  {stats.open_conversations.toLocaleString()}
+                </strong>
+                <span>open</span>
+              </span>
+              <span className="text-border">•</span>
+              <span className="inline-flex items-center gap-1">
+                <FileText className="size-3 text-amber-500" />
+                <strong className="font-semibold text-foreground">
+                  {stats.active_templates.toLocaleString()}
+                </strong>
+                <span>templates</span>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {canOverview && (
+            <Button size="sm" variant="ghost" asChild className="h-8 px-2.5 text-xs">
+              <Link href="/communications/overview">
+                <BarChart3 className="size-3.5" />
+                Overview
+              </Link>
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={handleRefreshAll}
+            disabled={refreshing}
+            title="Refresh inbox"
+            aria-label="Refresh inbox"
+            className="h-8 w-8 p-0"
+          >
+            <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
+          </Button>
+          {canCreate && (
             <Button
               size="sm"
-              variant="outline"
-              onClick={handleRefreshAll}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              onClick={() => {
+                const defaultCh =
+                  isChannelScoped && urlChannel !== "meta"
+                    ? urlChannel
+                    : allowedChannels.find((c) => c !== "meta") || "whatsapp";
+                setComposeDefaults({ channel: defaultCh, templateKey: "none" });
+                setComposeOpen(true);
+              }}
+              className="h-8 bg-[#6a2ff0] px-3 text-xs text-white hover:bg-[#5a22db]"
             >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
+              <Send className="size-3.5" />
+              {isChannelScoped && urlChannel !== "meta"
+                ? `Send ${CHANNEL_STYLE[urlChannel]?.label || ""}`.trim()
+                : "Compose"}
             </Button>
-            {canCreate && (
-              <Button
-                size="sm"
-                onClick={() => {
-                  const defaultCh =
-                    isChannelScoped && urlChannel !== "meta"
-                      ? urlChannel
-                      : allowedChannels.find((c) => c !== "meta") || "whatsapp";
-                  setComposeDefaults({ channel: defaultCh, templateKey: "none" });
-                  setComposeOpen(true);
-                }}
-                className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
-              >
-                <Send className="size-4" />
-                {isChannelScoped && urlChannel !== "meta"
-                  ? `Send ${CHANNEL_STYLE[urlChannel]?.label || ""}`.trim()
-                  : "Compose / Broadcast"}
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div className="relative flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 px-5 py-2.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            {(!isChannelScoped || urlChannel === "whatsapp") && (
-              <Link
-                href="/settings?tab=channels"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-              >
-                <span
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    waReady ? "bg-emerald-400" : "bg-amber-400",
-                  )}
-                />
-                WhatsApp: {waReady ? "Connected" : "Setup"}
-              </Link>
-            )}
-            {urlChannel === "whatsapp" && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90">
-                {waCapabilities?.enabled ? (
-                  <PhoneCall className="size-3 text-emerald-400" />
-                ) : (
-                  <PhoneOff className="size-3 text-white/50" />
-                )}
-                Calling: {waCapabilities?.enabled ? "Enabled" : "Disabled in Meta"}
-              </span>
-            )}
-            {/* Temporarily hidden: Telegram & Email header pills
-            {(!isChannelScoped || urlChannel === "telegram") && (
-              <Link
-                href="/settings?tab=channels"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-              >
-                <span
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    tgReady ? "bg-emerald-400" : "bg-amber-400",
-                  )}
-                />
-                Telegram: {tgReady ? "Connected" : "Setup"}
-              </Link>
-            )}
-            */}
-            {(!isChannelScoped || urlChannel === "sms") && (
-              <Link
-                href="/settings?tab=email_sms"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-              >
-                <Settings className="size-3" />
-                {urlChannel === "sms" ? "SMS Gateway Settings" : "SMS Settings"}
-              </Link>
-            )}
-            {urlChannel === "meta" && (
-              <Link
-                href="/settings?tab=channels"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-              >
-                <Settings className="size-3" />
-                Meta Webhook Settings
-              </Link>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-white/80 tabular-nums">
-            <span className="inline-flex items-center gap-1.5">
-              <Send className="size-3 text-[#c3a6ff]" />
-              <strong className="font-semibold text-white">
-                {stats ? stats.total_messages.toLocaleString() : "—"}
-              </strong>
-              <span>outbound</span>
-              {stats && (
-                <span className="text-white/55">
-                  ({stats.sent_count} sent · {stats.failed_count} failed)
-                </span>
-              )}
-            </span>
-            <span className="text-white/25">•</span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="size-3 text-emerald-400" />
-              <strong className="font-semibold text-white">
-                {stats ? `${stats.delivery_rate}%` : "—"}
-              </strong>
-              <span>delivered</span>
-            </span>
-            <span className="text-white/25">•</span>
-            <span className="inline-flex items-center gap-1.5">
-              <Inbox className="size-3 text-sky-300" />
-              <strong className="font-semibold text-white">
-                {stats ? stats.open_conversations.toLocaleString() : "—"}
-              </strong>
-              <span>open</span>
-              {stats?.unread_conversations > 0 && (
-                <span className="text-amber-300">
-                  ({stats.unread_conversations} unread)
-                </span>
-              )}
-            </span>
-            <span className="text-white/25">•</span>
-            <span className="inline-flex items-center gap-1.5">
-              <FileText className="size-3 text-amber-300" />
-              <strong className="font-semibold text-white">
-                {stats ? stats.active_templates.toLocaleString() : "—"}
-              </strong>
-              <span>templates</span>
-            </span>
-          </div>
+          )}
         </div>
-      </StudioHeroBanner>
+      </div>
 
-      <Tabs value={tab} onValueChange={setTab} className="gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList className="shrink-0 overflow-visible">
             {showInboxTab && (
-              <TabsTrigger value="inbox" className="gap-1.5">
+              <TabsTrigger value="inbox" className="gap-1.5 text-xs">
                 <Inbox className="size-3.5" />
                 Inbox
                 {stats?.unread_conversations > 0 && (
@@ -1064,7 +1041,7 @@ export default function CommunicationsPage() {
               </TabsTrigger>
             )}
             {showOutboxTab && (
-              <TabsTrigger value="outbox" className="gap-1.5">
+              <TabsTrigger value="outbox" className="gap-1.5 text-xs">
                 <Send className="size-3.5" />
                 Outbox
                 {stats?.failed_count > 0 && (
@@ -1075,7 +1052,7 @@ export default function CommunicationsPage() {
               </TabsTrigger>
             )}
             {showCallsTab && (
-              <TabsTrigger value="calls" className="gap-1.5">
+              <TabsTrigger value="calls" className="gap-1.5 text-xs">
                 {waCapabilities?.enabled ? (
                   <PhoneCall className="size-3.5 text-emerald-600" />
                 ) : (
@@ -1090,42 +1067,14 @@ export default function CommunicationsPage() {
               </TabsTrigger>
             )}
             {showTemplatesTab && (
-              <TabsTrigger value="templates" className="gap-1.5">
+              <TabsTrigger value="templates" className="gap-1.5 text-xs">
                 <FileText className="size-3.5" />
                 Templates
               </TabsTrigger>
             )}
           </TabsList>
 
-          {tab === "outbox" && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={exportOutboxCsv}
-              disabled={messages.length === 0}
-            >
-              <Download className="size-3.5" />
-              Export CSV
-            </Button>
-          )}
-          {tab === "templates" && canTemplates && canCreate && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingTpl(null);
-                setTplModalOpen(true);
-              }}
-            >
-              <Plus className="size-4" />
-              New Template
-            </Button>
-          )}
-        </div>
-
-        {/* ── TAB 1: TEAM INBOX ───────────────────────────────────────── */}
-        <TabsContent value="inbox">
-          <div className="flex flex-col gap-3">
-            {/* Quick view filter strip */}
+          {tab === "inbox" && (
             <div className="flex flex-wrap items-center gap-1.5">
               {INBOX_VIEWS.map((v) => {
                 const count =
@@ -1147,7 +1096,7 @@ export default function CommunicationsPage() {
                     type="button"
                     onClick={() => setConvView(v.key)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-all cursor-pointer",
+                      "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
                       active
                         ? "border-[#6a2ff0] bg-[#6a2ff0] text-white shadow-xs"
                         : "border-border bg-card text-muted-foreground hover:border-[#6a2ff0]/40 hover:text-foreground",
@@ -1170,13 +1119,44 @@ export default function CommunicationsPage() {
                 );
               })}
             </div>
+          )}
 
+          {tab === "outbox" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={exportOutboxCsv}
+              disabled={messages.length === 0}
+              className="h-8 text-xs"
+            >
+              <Download className="size-3.5" />
+              Export CSV
+            </Button>
+          )}
+          {tab === "templates" && canTemplates && canCreate && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditingTpl(null);
+                setTplModalOpen(true);
+              }}
+              className="h-8 text-xs"
+            >
+              <Plus className="size-3.5" />
+              New Template
+            </Button>
+          )}
+        </div>
+
+        {/* ── TAB 1: TEAM INBOX ───────────────────────────────────────── */}
+        <TabsContent value="inbox">
+          <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[370px_1fr]">
               {/* Conversations list */}
               <StudioSection
                 index={2}
                 noPadding
-                className="flex h-[calc(100vh-280px)] min-h-[520px] flex-col"
+                className="flex h-[calc(100vh-172px)] min-h-[600px] flex-col"
               >
                 <div className="flex items-center gap-2 border-b border-border p-3">
                   <div className="relative min-w-0 flex-1">
@@ -1312,7 +1292,7 @@ export default function CommunicationsPage() {
               <StudioSection
                 index={3}
                 noPadding
-                className="flex h-[calc(100vh-280px)] min-h-[520px] flex-col"
+                className="flex h-[calc(100vh-172px)] min-h-[600px] flex-col"
               >
                 {!selectedConv ? (
                   <div className="m-auto flex flex-col items-center gap-3 p-8 text-center">
