@@ -17,6 +17,7 @@ import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AutomationRuleModal } from "@/components/automations/AutomationRuleModal";
+import { CampaignsPanel } from "@/components/automations/CampaignsPanel";
 import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import {
   StudioHeroBanner,
@@ -223,6 +224,7 @@ export default function AutomationsPage() {
       <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-4">
         <TabsList className="w-fit">
           <TabsTrigger value="rules">Rules ({rules.length})</TabsTrigger>
+          <TabsTrigger value="campaigns">Bulk Campaigns</TabsTrigger>
           <TabsTrigger value="runs">Run History ({runs.length})</TabsTrigger>
         </TabsList>
 
@@ -360,6 +362,10 @@ export default function AutomationsPage() {
               </TableBody>
             </Table>
           </StudioSection>
+        </TabsContent>
+
+        <TabsContent value="campaigns" className="mt-0">
+          <CampaignsPanel token={token} templates={meta.templates || []} />
         </TabsContent>
 
         <TabsContent value="runs" className="mt-0">
