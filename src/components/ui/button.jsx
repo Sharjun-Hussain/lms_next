@@ -10,13 +10,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[#6a2ff0] text-white shadow-sm shadow-[#6a2ff0]/20 hover:bg-[#5924d1] hover:shadow-md hover:shadow-[#6a2ff0]/25 hover:-translate-y-px dark:bg-[#7c4dff] dark:hover:bg-[#6d3cf5]",
+          "bg-[#6a2ff0] text-white shadow-sm shadow-[#6a2ff0]/20 hover:bg-[#5924d1] hover:shadow-md hover:shadow-[#6a2ff0]/25 hover:-translate-y-px dark:bg-[#7c4dff] dark:text-white dark:hover:bg-[#6d3cf5]",
         destructive:
-          "bg-red-600 text-white shadow-sm hover:bg-red-700 hover:-translate-y-px focus-visible:ring-red-500/25",
+          "bg-red-600 text-white dark:text-white shadow-sm hover:bg-red-700 hover:-translate-y-px focus-visible:ring-red-500/25",
         outline:
           "border border-border bg-card text-foreground shadow-[0_1px_2px_rgba(19,12,46,0.03)] hover:border-[#6a2ff0]/45 hover:bg-[#6a2ff0]/[0.04] hover:text-[#6a2ff0] dark:hover:border-[#a47bff]/50 dark:hover:bg-[#a47bff]/10 dark:hover:text-[#c3a6ff]",
         primary:
-          "bg-[#6a2ff0] text-white hover:bg-[#5924d1] rounded-2xl shadow-md shadow-[#6a2ff0]/20 hover:shadow-lg hover:shadow-[#6a2ff0]/30 hover:-translate-y-0.5 border-none",
+          "bg-[#6a2ff0] text-white dark:text-white hover:bg-[#5924d1] rounded-2xl shadow-md shadow-[#6a2ff0]/20 hover:shadow-lg hover:shadow-[#6a2ff0]/30 hover:-translate-y-0.5 border-none",
         secondary:
           "bg-muted text-foreground hover:bg-muted/80",
         ghost:

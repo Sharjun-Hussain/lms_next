@@ -1422,3 +1422,168 @@ body > #nprogress .peg {
     animation: table-loading-bar 1s ease-in-out infinite;
   }
 }
+
+/* Signature CoDesk Toast System (Sonner) */
+[data-sonner-toaster] [data-sonner-toast] {
+  --toast-accent: #6a2ff0;
+  position: relative !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 13px 15px 15px 14px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(106, 47, 240, 0.22) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #130c2e !important;
+  box-shadow:
+    0 20px 45px -16px rgba(19, 12, 46, 0.28),
+    0 4px 12px -4px rgba(106, 47, 240, 0.14) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+}
+
+.dark [data-sonner-toaster] [data-sonner-toast] {
+  border-color: rgba(164, 123, 255, 0.28) !important;
+  background: linear-gradient(155deg, rgba(24, 16, 52, 0.96), rgba(16, 12, 32, 0.97)) !important;
+  color: #f8f7fc !important;
+  box-shadow:
+    0 22px 50px -16px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(164, 123, 255, 0.08),
+    0 8px 24px -10px rgba(106, 47, 240, 0.35) !important;
+}
+
+/* Tri-color CoDesk top hairline */
+[data-sonner-toaster] [data-sonner-toast]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #6a2ff0 0 33.4%,
+    #ef2fb8 33.4% 66.7%,
+    #ff8a1a 66.7%
+  );
+  opacity: 0.95;
+  pointer-events: none;
+}
+
+/* Countdown progress bar along bottom edge */
+[data-sonner-toaster] [data-sonner-toast]::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--toast-accent);
+  opacity: 0.7;
+  transform-origin: left center;
+  animation: codesk-toast-timer 3.6s linear forwards;
+  pointer-events: none;
+}
+
+[data-sonner-toaster] [data-sonner-toast]:hover::after {
+  animation-play-state: paused;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] {
+  --toast-accent: #10b981;
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] {
+  --toast-accent: #ef4444;
+  border-color: rgba(239, 68, 68, 0.36) !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] {
+  --toast-accent: #ff8a1a;
+  border-color: rgba(255, 138, 26, 0.36) !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] {
+  --toast-accent: #6a2ff0;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-icon] {
+  width: 34px !important;
+  height: 34px !important;
+  margin: 0 !important;
+  border-radius: 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  background: color-mix(in srgb, var(--toast-accent) 14%, transparent) !important;
+  color: var(--toast-accent) !important;
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 26%, transparent) !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-title] {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  letter-spacing: -0.01em !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-description] {
+  margin-top: 2px !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  opacity: 0.78 !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-button] {
+  border-radius: 8px !important;
+  background: #6a2ff0 !important;
+  color: #fff !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  padding: 5px 10px !important;
+  height: auto !important;
+  transition: transform 0.15s ease, background-color 0.15s ease !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-button]:hover {
+  background: #5a22db !important;
+  transform: translateY(-1px) !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  inset-inline-start: auto !important;
+  inset-inline-end: 8px !important;
+  inset-block-start: 8px !important;
+  transform: none !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 7px !important;
+  border: 1px solid rgba(128, 128, 150, 0.2) !important;
+  background: rgba(128, 128, 150, 0.08) !important;
+  color: inherit !important;
+  opacity: 0.55 !important;
+  transition: opacity 0.15s ease, background-color 0.15s ease !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover {
+  opacity: 1 !important;
+  background: rgba(106, 47, 240, 0.16) !important;
+}
+
+@keyframes codesk-toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast]::after {
+    animation: none;
+    opacity: 0.25;
+  }
+}

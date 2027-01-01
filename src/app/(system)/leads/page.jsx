@@ -29,6 +29,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   StudioHeroBanner,
   StudioKpiCard,
@@ -104,7 +105,6 @@ export default function LeadsPage() {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [toastMsg, setToastMsg] = useState("");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -131,8 +131,7 @@ export default function LeadsPage() {
   }, []);
 
   const flash = (msg) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(""), 3000);
+    if (msg) toast.success(msg);
   };
 
   const fetchLeads = useCallback(
@@ -299,7 +298,7 @@ export default function LeadsPage() {
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-white text-[#130c2e] hover:bg-white/90"
+                  className="bg-[#6a2ff0] text-white hover:bg-[#5a22db] dark:bg-[#7c4dff] dark:text-white dark:hover:bg-[#6d3cf5]"
                   onClick={() => {
                     setEditingLead(null);
                     setFormModalOpen(true);
@@ -313,12 +312,6 @@ export default function LeadsPage() {
           </div>
         }
       />
-
-      {toastMsg && (
-        <div className="animate-page-enter rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
-          {toastMsg}
-        </div>
-      )}
 
       {error && (
         <div className="animate-page-enter rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-[13px] text-red-700 dark:text-red-300">
