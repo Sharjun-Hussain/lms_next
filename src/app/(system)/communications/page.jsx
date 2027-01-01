@@ -240,6 +240,7 @@ export default function CommunicationsPage() {
   // Templates state
   const [templates, setTemplates] = useState([]);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
+  const [syncingWaTemplates, setSyncingWaTemplates] = useState(false);
   const [tplSearch, setTplSearch] = useState("");
   const [tplChannel, setTplChannel] = useState("all");
   const [tplActiveFilter, setTplActiveFilter] = useState("all");
@@ -809,6 +810,19 @@ export default function CommunicationsPage() {
       flash("error", err.response?.data?.message || "Could not duplicate template.");
     }
   };
+
+  const syncWhatsAppTemplates = useCallback(async () => {
+    setSyncingWaTemplates(true);
+    try {
+      const res = await api.post("/integrations/whatsapp/templates/sync", {}, auth());
+      flash("success", res.data?.message || "WhatsApp templates synced from Meta.");
+      await Promise.all([loadTemplates(), loadMeta()]);
+    } catch (err) {
+      flash("error", err.response?.data?.message || "Could not sync WhatsApp templates from Meta.");
+    } finally {
+      setSyncingWaTemplates(false);
+    }
+  }, [auth, flash, loadTemplates, loadMeta]);
 
   const deleteTemplate = async (id) => {
     const ok = await confirm({
@@ -2159,7 +2173,22 @@ export default function CommunicationsPage() {
                 <SelectItem value="false">Inactive</SelectItem>
               </SelectContent>
             </Select>
-            <div className="ml-auto flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5">
+            <div className="ml-auto flex items-center gap-2">
+              {(!isChannelScoped || urlChannel === "whatsapp") &&
+                (hasPermission("communications:templates") || hasPermission("settings:integrations")) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={syncingWaTemplates}
+                    onClick={syncWhatsAppTemplates}
+                    className="h-9"
+                  >
+                    <RefreshCw className={cn("size-3.5", syncingWaTemplates && "animate-spin")} />
+                    Sync from Meta
+                  </Button>
+                )}
+              <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5">
               <button
                 type="button"
                 onClick={() => setTplView("cards")}
@@ -2187,6 +2216,7 @@ export default function CommunicationsPage() {
                 <List className="size-3.5" />
               </button>
             </div>
+            </div>
           </div>
 
           {loadingTemplates ? (
@@ -2201,8 +2231,22 @@ export default function CommunicationsPage() {
                   No message templates yet
                 </p>
                 <p className="max-w-sm text-[13px] text-muted-foreground">
-                  Create reusable templates with dynamic placeholders for fast replies and broadcasts.
+                  Create reusable templates with dynamic placeholders for fast replies and broadcasts, or sync approved WhatsApp templates from Meta.
                 </p>
+                {(!isChannelScoped || urlChannel === "whatsapp") &&
+                  (hasPermission("communications:templates") || hasPermission("settings:integrations")) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-2"
+                      disabled={syncingWaTemplates}
+                      onClick={syncWhatsAppTemplates}
+                    >
+                      <RefreshCw className={cn("size-3.5", syncingWaTemplates && "animate-spin")} />
+                      Sync WhatsApp templates from Meta
+                    </Button>
+                  )}
               </div>
             </StudioSection>
           ) : tplView === "cards" ? (

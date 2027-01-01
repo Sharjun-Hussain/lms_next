@@ -115,6 +115,7 @@ export function ChannelConnectionsPanel({ token }) {
 
   const [waForm, setWaForm] = useState({
     phone_number_id: "",
+    waba_id: "",
     access_token: "",
     verify_token: "",
     app_secret: "",
@@ -122,7 +123,11 @@ export function ChannelConnectionsPanel({ token }) {
     record_calls_default: false,
   });
   const [waCaps, setWaCaps] = useState(null);
+  const [waSub, setWaSub] = useState(null);
   const [checkingCaps, setCheckingCaps] = useState(false);
+  const [checkingSub, setCheckingSub] = useState(false);
+  const [subscribingApp, setSubscribingApp] = useState(false);
+  const [syncingTemplates, setSyncingTemplates] = useState(false);
   const [savingCalling, setSavingCalling] = useState(false);
 
   const [tgForm, setTgForm] = useState({
@@ -168,6 +173,7 @@ export function ChannelConnectionsPanel({ token }) {
         const w = res[3]?.data?.data || {};
         setWaForm({
           phone_number_id: w["whatsapp.phone_number_id"] || "",
+          waba_id: w["whatsapp.waba_id"] || "",
           access_token: w["whatsapp.access_token"] || "",
           verify_token: w["whatsapp.verify_token"] || "",
           app_secret: w["whatsapp.app_secret"] || "",
@@ -231,6 +237,7 @@ export function ChannelConnectionsPanel({ token }) {
     try {
       await Promise.all([
         upsert("whatsapp.phone_number_id", waForm.phone_number_id.trim(), "whatsapp", false),
+        upsert("whatsapp.waba_id", waForm.waba_id.trim(), "whatsapp", false),
         upsert("whatsapp.access_token", waForm.access_token.trim() || MASK, "whatsapp", true),
         upsert("whatsapp.verify_token", waForm.verify_token.trim() || MASK, "whatsapp", true),
         upsert("whatsapp.app_secret", waForm.app_secret.trim() || MASK, "whatsapp", true),
@@ -299,10 +306,60 @@ export function ChannelConnectionsPanel({ token }) {
     }
   };
 
+  const checkWabaSubscription = async () => {
+    setCheckingSub(true);
+    try {
+      const res = await api.get("/integrations/whatsapp/subscription", auth());
+      const data = res.data?.data || null;
+      setWaSub(data);
+      showToast(
+        data?.subscribed ? "success" : "error",
+        data?.subscribed
+          ? `App is subscribed to WABA${data.apps?.[0]?.name ? ` (${data.apps[0].name})` : ""}.`
+          : "No Meta App is subscribed to this WABA yet — click Subscribe Webhook App.",
+      );
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Could not check WABA subscription.");
+    } finally {
+      setCheckingSub(false);
+    }
+  };
+
+  const subscribeWabaApp = async () => {
+    setSubscribingApp(true);
+    try {
+      const res = await api.post("/integrations/whatsapp/subscribe", {}, auth());
+      setWaSub(res.data?.data || null);
+      showToast("success", res.data?.message || "Meta App subscribed to WhatsApp Business Account!");
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Could not subscribe app to WABA.");
+    } finally {
+      setSubscribingApp(false);
+    }
+  };
+
+  const syncWaTemplates = async () => {
+    setSyncingTemplates(true);
+    try {
+      const res = await api.post("/integrations/whatsapp/templates/sync", {}, auth());
+      showToast("success", res.data?.message || "WhatsApp templates synced from Meta.");
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Could not sync WhatsApp templates from Meta.");
+    } finally {
+      setSyncingTemplates(false);
+    }
+  };
+
   const runTest = async (key, endpoint, successText) => {
     setTestingKey(key);
     try {
       const res = await api.post(endpoint, {}, auth());
+      if (key === "whatsapp" && res.data?.data?.subscription) {
+        setWaSub(res.data.data.subscription);
+      }
+      if (key === "whatsapp" && res.data?.data?.calling) {
+        setWaCaps(res.data.data.calling);
+      }
       const detail = res.data?.data?.name || res.data?.data?.verified_name || res.data?.data?.username || res.data?.data?.fbtrace_id || "";
       showToast("success", `${successText}${detail ? ` (${detail})` : ""}`);
     } catch (err) {
@@ -498,13 +555,22 @@ export function ChannelConnectionsPanel({ token }) {
             <CopyUrlRow label="WA Webhook" value={`${API_BASE}/webhooks/whatsapp${webhookQs}`} />
             {canManage && (
               <form onSubmit={saveWhatsApp} className="flex flex-col gap-3.5">
-                <StudioField label="Phone Number ID">
-                  <StudioIconInput
-                    placeholder="e.g. 109876543210987"
-                    value={waForm.phone_number_id}
-                    onChange={(e) => setWaForm((p) => ({ ...p, phone_number_id: e.target.value }))}
-                  />
-                </StudioField>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <StudioField label="Phone Number ID">
+                    <StudioIconInput
+                      placeholder="e.g. 109876543210987"
+                      value={waForm.phone_number_id}
+                      onChange={(e) => setWaForm((p) => ({ ...p, phone_number_id: e.target.value }))}
+                    />
+                  </StudioField>
+                  <StudioField label="WhatsApp Business Account ID (WABA)">
+                    <StudioIconInput
+                      placeholder="e.g. 123456789012345"
+                      value={waForm.waba_id}
+                      onChange={(e) => setWaForm((p) => ({ ...p, waba_id: e.target.value }))}
+                    />
+                  </StudioField>
+                </div>
                 <StudioField label="System User Access Token (encrypted)">
                   <StudioIconInput
                     type="password"
@@ -633,6 +699,77 @@ export function ChannelConnectionsPanel({ token }) {
                       </Button>
                     </div>
                   )}
+                </div>
+
+                {/* WABA Webhook Subscription & Template Sync */}
+                <div
+                  className={cn(
+                    "rounded-xl border p-3.5 flex flex-col gap-3",
+                    waSub?.subscribed
+                      ? "border-emerald-500/30 bg-emerald-500/[0.05]"
+                      : "border-amber-500/30 bg-amber-500/[0.05]",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[12.5px] font-semibold text-foreground">
+                        WABA Webhook &amp; Templates
+                      </span>
+                      <Badge
+                        variant={waSub?.subscribed ? "success" : waForm.waba_id ? "warning" : "slate"}
+                        className="text-[10px]"
+                      >
+                        {waSub?.subscribed
+                          ? "App Subscribed"
+                          : waSub
+                            ? "Not Subscribed"
+                            : waForm.waba_id
+                              ? "Ready to check"
+                              : "WABA ID required"}
+                      </Badge>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={checkingSub || !waForm.waba_id}
+                      onClick={checkWabaSubscription}
+                    >
+                      <RefreshCw className={cn("size-3.5", checkingSub && "animate-spin")} />
+                      Check subscription
+                    </Button>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    {waSub?.subscribed
+                      ? `Subscribed app: ${waSub.apps?.map((a) => a.name || a.id).filter(Boolean).join(", ") || "Active"}. Meta will forward inbound messages to the webhook URL above.`
+                      : "Save your WABA ID first, then click Subscribe Webhook App so Meta forwards real WhatsApp messages, and Sync Templates from Meta to import approved templates."}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={subscribingApp || !waForm.waba_id}
+                      onClick={subscribeWabaApp}
+                    >
+                      {subscribingApp && <Loader2 className="size-3.5 animate-spin" />}
+                      Subscribe Webhook App
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={syncingTemplates || !waForm.waba_id}
+                      onClick={syncWaTemplates}
+                    >
+                      {syncingTemplates ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="size-3.5" />
+                      )}
+                      Sync Templates from Meta
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
