@@ -2,7 +2,6 @@
 
 import {
   ArrowRight,
-  CheckCircle2,
   Download,
   GraduationCap,
   LayoutGrid,
@@ -19,11 +18,11 @@ import {
   UserCheck,
   Users,
   X,
-  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   StudioHeroBanner,
   StudioIconTile,
@@ -96,7 +95,6 @@ export default function StudentsPage() {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState(null);
 
   // Filters & views
   const [search, setSearch] = useState("");
@@ -118,8 +116,9 @@ export default function StudentsPage() {
   const [editingStudent, setEditingStudent] = useState(null);
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   }, []);
 
   const fetchStats = useCallback(async () => {
@@ -360,25 +359,6 @@ export default function StudentsPage() {
           tone="orange"
         />
       </div>
-
-      {notice && (
-        <div
-          className={cn(
-            studioMotion.in,
-            "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
-          )}
-        >
-          {notice.type === "error" ? (
-            <XCircle className="size-4 shrink-0" />
-          ) : (
-            <CheckCircle2 className="size-4 shrink-0" />
-          )}
-          {notice.text}
-        </div>
-      )}
 
       {/* Search, Filters, Sorting & View Switch */}
       <div

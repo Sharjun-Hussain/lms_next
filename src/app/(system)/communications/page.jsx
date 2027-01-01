@@ -1,20 +1,33 @@
 "use client";
 
 import {
-  ArrowRight,
+  AtSign,
+  Ban,
+  BarChart3,
+  Bell,
+  BellOff,
+  Check,
+  CheckCheck,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   ExternalLink,
   FileText,
+  Flag,
+  GraduationCap,
   Inbox,
   LayoutGrid,
+  Link2,
   List,
   Loader2,
+  Lock,
   Mail,
   MessageCircle,
   MessageSquare,
   Pencil,
+  PhoneCall,
+  PhoneOff,
   Plus,
   Power,
   RefreshCw,
@@ -22,20 +35,30 @@ import {
   Search,
   Send,
   Settings,
+  ShieldAlert,
   Smartphone,
   Sparkles,
+  Tag,
   Trash2,
+  UserPlus,
+  X,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { io } from "socket.io-client";
+import { toast } from "sonner";
+import { BlockContactModal } from "@/components/communications/BlockContactModal";
+import { CallLogsPanel } from "@/components/communications/CallLogsPanel";
 import { ComposeMessageModal } from "@/components/communications/ComposeMessageModal";
+import { ConvertToLeadModal } from "@/components/communications/ConvertToLeadModal";
+import { LinkContactModal } from "@/components/communications/LinkContactModal";
 import { TemplateFormModal } from "@/components/communications/TemplateFormModal";
 import {
   StudioHeroBanner,
   StudioIconTile,
-  StudioKpiCard,
   StudioSection,
   studioMotion,
 } from "@/components/design/StudioPrimitives";
@@ -79,6 +102,33 @@ const STATUS_BADGE = {
   failed: "destructive",
 };
 
+const PRIORITY_STYLE = {
+  low: { label: "Low", badge: "slate" },
+  medium: { label: "Medium", badge: "violet" },
+  high: { label: "High", badge: "orange" },
+  urgent: { label: "Urgent", badge: "destructive" },
+};
+
+const INBOX_VIEWS = [
+  { key: "all", label: "All" },
+  { key: "mine", label: "Mine" },
+  { key: "unassigned", label: "Unassigned" },
+  { key: "unread", label: "Unread" },
+  { key: "flagged", label: "Flagged" },
+  { key: "pending", label: "Pending" },
+  { key: "closed", label: "Closed" },
+  { key: "blocked", label: "Blocked" },
+];
+
+const API_ORIGIN =
+  (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1").replace(/\/api\/v1\/?$/, "");
+
+function isInside24hWindow(conv) {
+  if (!conv || conv.channel !== "whatsapp") return true;
+  if (!conv.last_inbound_at) return true;
+  return Date.now() - new Date(conv.last_inbound_at).getTime() < 24 * 60 * 60 * 1000;
+}
+
 function fmtRelative(dateStr) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
@@ -107,12 +157,29 @@ function extractVars(text) {
 
 export default function CommunicationsPage() {
   const { data: session } = useSession();
+  const searchParams = useSearchParams();
   const { hasPermission } = usePermission();
 
   const canView = hasPermission("communications:view");
   const canCreate = hasPermission("communications:create");
   const canUpdate = hasPermission("communications:update");
   const canDelete = hasPermission("communications:delete");
+  const canCreateLead = hasPermission("leads:create");
+  const canOverview = hasPermission("communications:overview");
+  const canCalls = hasPermission("communications:calls");
+  const canOutbox = hasPermission("communications:outbox");
+  const canTemplates = hasPermission("communications:templates");
+  const allowedChannels = useMemo(() => {
+    const out = [];
+    if (hasPermission("communications:whatsapp")) out.push("whatsapp");
+    // Temporarily hidden: telegram & email
+    // if (hasPermission("communications:telegram")) out.push("telegram");
+    // if (hasPermission("communications:email")) out.push("email");
+    if (hasPermission("communications:meta")) out.push("meta");
+    if (hasPermission("communications:sms")) out.push("sms");
+    return out;
+  }, [hasPermission]);
+  const canAccessAnyComm = canView || canOverview || allowedChannels.length > 0 || canCalls || canOutbox || canTemplates;
   const token = session?.accessToken || "";
   const auth = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
@@ -120,27 +187,36 @@ export default function CommunicationsPage() {
   );
 
   const [tab, setTab] = useState("inbox");
-  const [notice, setNotice] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
   // Summary & channel status
   const [stats, setStats] = useState(null);
   const [channelStatus, setChannelStatus] = useState(null);
+  const [waCapabilities, setWaCapabilities] = useState(null);
+  const [refreshingCaps, setRefreshingCaps] = useState(false);
   const [leads, setLeads] = useState([]);
   const [students, setStudents] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [courses, setCourses] = useState([]);
 
   // Inbox state
   const [conversations, setConversations] = useState([]);
   const [loadingInbox, setLoadingInbox] = useState(true);
+  const [convView, setConvView] = useState("all");
   const [convSearch, setConvSearch] = useState("");
   const [convChannel, setConvChannel] = useState("all");
-  const [convStatus, setConvStatus] = useState("all");
-  const [convUnreadOnly, setConvUnreadOnly] = useState(false);
   const [selectedConv, setSelectedConv] = useState(null);
+  const selectedConvRef = useRef(null);
   const [thread, setThread] = useState([]);
   const [loadingThread, setLoadingThread] = useState(false);
   const [reply, setReply] = useState("");
+  const [replySubject, setReplySubject] = useState("");
+  const [composerMode, setComposerMode] = useState("reply"); // reply | note
+  const [noteMentions, setNoteMentions] = useState([]);
+  const [replyTemplateKey, setReplyTemplateKey] = useState("");
+  const [labelDraft, setLabelDraft] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
+  const [callingNow, setCallingNow] = useState(false);
 
   // Outbox state
   const [messages, setMessages] = useState([]);
@@ -171,35 +247,68 @@ export default function CommunicationsPage() {
   });
   const [tplModalOpen, setTplModalOpen] = useState(false);
   const [editingTpl, setEditingTpl] = useState(null);
+  const [convertModalOpen, setConvertModalOpen] = useState(false);
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [blockModalOpen, setBlockModalOpen] = useState(false);
+
+  useEffect(() => {
+    selectedConvRef.current = selectedConv;
+  }, [selectedConv]);
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else if (type === "warning") toast.warning(text);
+    else toast.success(text);
   }, []);
 
   const loadMeta = useCallback(async () => {
     if (!token || !canView) return;
-    const [statsRes, statusRes, leadsRes, studentsRes] = await Promise.all([
+    const [statsRes, statusRes, capsRes, leadsRes, studentsRes, usersRes, coursesRes] = await Promise.all([
       api.get("/communications/stats", auth()).catch(() => null),
       api.get("/integrations/status", auth()).catch(() => null),
+      api.get("/communications/whatsapp/capabilities", auth()).catch(() => null),
       api.get("/leads?page=1&size=100", auth()).catch(() => null),
       api.get("/students?page=1&size=100", auth()).catch(() => null),
+      api.get("/users?page=1&size=100", auth()).catch(() => null),
+      api.get("/courses?page=1&size=100", auth()).catch(() => null),
     ]);
     if (statsRes?.data?.data) setStats(statsRes.data.data);
     if (statusRes?.data?.data) setChannelStatus(statusRes.data.data);
+    if (capsRes?.data?.data) setWaCapabilities(capsRes.data.data);
     setLeads(leadsRes?.data?.data?.data || []);
     setStudents(studentsRes?.data?.data?.data || []);
+    setUsers(usersRes?.data?.data?.data || usersRes?.data?.data || []);
+    setCourses(coursesRes?.data?.data?.data || []);
   }, [token, canView, auth]);
+
+  const refreshWaCapabilities = useCallback(async () => {
+    if (!token) return;
+    setRefreshingCaps(true);
+    try {
+      const res = await api.get("/communications/whatsapp/capabilities?refresh=true", auth());
+      const caps = res.data?.data || null;
+      setWaCapabilities(caps);
+      flash(
+        caps?.enabled ? "success" : "error",
+        caps?.enabled
+          ? "WhatsApp Calling is enabled on this Meta number!"
+          : (caps?.reason || "Calling is not enabled on this Meta number."),
+      );
+    } catch (err) {
+      flash("error", err.response?.data?.message || "Could not check Meta calling status.");
+    } finally {
+      setRefreshingCaps(false);
+    }
+  }, [token, auth, flash]);
 
   const loadInbox = useCallback(async () => {
     if (!token || !canView) return;
     setLoadingInbox(true);
     try {
-      const params = new URLSearchParams({ size: "50" });
+      const params = new URLSearchParams({ size: "60", view: convView });
       if (convSearch.trim()) params.set("search", convSearch.trim());
       if (convChannel !== "all") params.set("channel", convChannel);
-      if (convStatus !== "all") params.set("status", convStatus);
-      if (convUnreadOnly) params.set("unread_only", "true");
       const res = await api.get(`/communications/conversations?${params}`, auth());
       setConversations(res.data?.data?.data || []);
     } catch (err) {
@@ -207,7 +316,7 @@ export default function CommunicationsPage() {
     } finally {
       setLoadingInbox(false);
     }
-  }, [token, canView, auth, convSearch, convChannel, convStatus, convUnreadOnly, flash]);
+  }, [token, canView, auth, convView, convSearch, convChannel, flash]);
 
   const loadOutbox = useCallback(async () => {
     if (!token || !canView) return;
@@ -273,7 +382,7 @@ export default function CommunicationsPage() {
     setRefreshing(false);
   };
 
-  const openConversation = async (conv) => {
+  const openConversation = useCallback(async (conv) => {
     setSelectedConv(conv);
     setLoadingThread(true);
     try {
@@ -281,6 +390,9 @@ export default function CommunicationsPage() {
         `/communications/conversations/${conv.id}/messages`,
         auth(),
       );
+      if (res.data?.data?.conversation) {
+        setSelectedConv(res.data.data.conversation);
+      }
       setThread(res.data?.data?.data || []);
       setConversations((prev) =>
         prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)),
@@ -291,43 +403,245 @@ export default function CommunicationsPage() {
     } finally {
       setLoadingThread(false);
     }
-  };
+  }, [auth, loadMeta]);
+
+  // Sync URL query params from secondary sidebar (`?channel=` and `?tab=`)
+  const urlChannel = searchParams?.get("channel") || "";
+  const urlTab = searchParams?.get("tab") || "";
+  const isChannelScoped = Boolean(urlChannel && urlChannel !== "all");
+  const showInboxTab = urlChannel !== "sms";
+  const showOutboxTab = canOutbox && urlChannel !== "meta";
+  const showCallsTab = canCalls && (!isChannelScoped || urlChannel === "whatsapp");
+  const showTemplatesTab = canTemplates && urlChannel !== "meta";
+
+  useEffect(() => {
+    if (urlChannel && ["all", "whatsapp", "telegram", "email", "meta", "sms"].includes(urlChannel)) {
+      if (urlChannel === "sms") {
+        setMsgChannel("sms");
+        setTplChannel("sms");
+      } else {
+        setConvChannel(urlChannel);
+        setMsgChannel(urlChannel);
+        setTplChannel(urlChannel === "meta" ? "all" : urlChannel);
+      }
+    }
+
+    if (urlTab && ["inbox", "calls", "outbox", "templates"].includes(urlTab)) {
+      // Never land on a tab that doesn't belong to the active channel
+      if (urlTab === "calls" && isChannelScoped && urlChannel !== "whatsapp") {
+        setTab(urlChannel === "sms" ? "outbox" : "inbox");
+      } else if (urlTab === "inbox" && urlChannel === "sms") {
+        setTab("outbox");
+      } else if ((urlTab === "outbox" || urlTab === "templates") && urlChannel === "meta") {
+        setTab("inbox");
+      } else {
+        setTab(urlTab);
+      }
+    } else if (urlChannel === "sms") {
+      setTab("outbox");
+    } else if (urlChannel) {
+      setTab("inbox");
+    }
+  }, [urlChannel, urlTab, isChannelScoped]);
+
+  // Deep-link `?conv=<id>` from real-time notifications
+  useEffect(() => {
+    const convId = searchParams?.get("conv");
+    if (!convId || !token || !canAccessAnyComm) return;
+    if (selectedConvRef.current?.id === convId) return;
+    setTab("inbox");
+    openConversation({ id: convId });
+  }, [searchParams, token, canAccessAnyComm, openConversation]);
+
+  // Real-time Socket.IO inbox updates (messages, status ticks, assignment, calls)
+  useEffect(() => {
+    if (!token || !canView) return;
+    const socket = io(API_ORIGIN, {
+      auth: { token },
+      transports: ["websocket", "polling"],
+      reconnection: true,
+    });
+
+    socket.on("conversation:message", (evt) => {
+      if (evt?.conversation_id && selectedConvRef.current?.id === evt.conversation_id && evt.message) {
+        setThread((prev) => {
+          if (prev.some((m) => m.id === evt.message.id)) return prev;
+          return [...prev, evt.message];
+        });
+      }
+      loadInbox();
+      loadMeta();
+    });
+
+    socket.on("conversation:message_updated", (evt) => {
+      if (evt?.conversation_id && selectedConvRef.current?.id === evt.conversation_id) {
+        setThread((prev) =>
+          prev.map((m) => (m.id === evt.message_id ? { ...m, is_flagged: evt.is_flagged } : m)),
+        );
+      }
+    });
+
+    socket.on("conversation:status", (evt) => {
+      if (!evt?.provider_id) return;
+      setThread((prev) =>
+        prev.map((m) => (m.provider_id === evt.provider_id ? { ...m, status: evt.status } : m)),
+      );
+    });
+
+    socket.on("inbox:updated", (evt) => {
+      loadInbox();
+      loadMeta();
+      if (evt?.conversation_id && selectedConvRef.current?.id === evt.conversation_id) {
+        api
+          .get(`/communications/conversations/${evt.conversation_id}/messages`, auth())
+          .then((res) => {
+            if (res.data?.data?.conversation) setSelectedConv(res.data.data.conversation);
+            if (res.data?.data?.data) setThread(res.data.data.data);
+          })
+          .catch(() => null);
+      }
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [token, canView, auth, loadInbox, loadMeta]);
 
   const sendReply = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!selectedConv || !reply.trim()) return;
     setSendingReply(true);
     try {
+      const isInternal = composerMode === "note";
       await api.post(
         `/communications/conversations/${selectedConv.id}/reply`,
-        { body: reply.trim() },
+        {
+          body: reply.trim(),
+          subject:
+            !isInternal && selectedConv.channel === "email" && replySubject.trim()
+              ? replySubject.trim()
+              : undefined,
+          is_internal: isInternal,
+          mentions: isInternal ? noteMentions : [],
+          template_key: !isInternal && replyTemplateKey ? replyTemplateKey : undefined,
+        },
         auth(),
       );
       setReply("");
+      setReplySubject("");
+      setNoteMentions([]);
+      setReplyTemplateKey("");
+      flash("success", isInternal ? "Internal note posted (team only)." : "Reply sent.");
       await openConversation(selectedConv);
       await Promise.all([loadInbox(), loadOutbox(), loadMeta()]);
     } catch (err) {
-      flash("error", err.response?.data?.message || "Could not send reply.");
+      flash("error", err.response?.data?.message || "Could not send message.");
     } finally {
       setSendingReply(false);
     }
   };
 
-  const toggleConversationStatus = async (conv) => {
-    const nextStatus = conv.status === "open" ? "closed" : "open";
+  const assignConversation = async (conv, assigneeId) => {
     try {
-      await api.patch(
-        `/communications/conversations/${conv.id}/status`,
-        { status: nextStatus },
+      const res = await api.patch(
+        `/communications/conversations/${conv.id}/assign`,
+        { assignee_id: assigneeId === "unassigned" ? null : assigneeId },
         auth(),
       );
-      setSelectedConv((prev) =>
-        prev?.id === conv.id ? { ...prev, status: nextStatus } : prev,
-      );
+      const updated = res.data?.data;
+      if (updated) setSelectedConv(updated);
       await Promise.all([loadInbox(), loadMeta()]);
-      flash("success", `Conversation marked ${nextStatus}.`);
+      flash("success", res.data?.message || "Assignee updated (user notified).");
     } catch (err) {
-      flash("error", err.response?.data?.message || "Could not update status.");
+      flash("error", err.response?.data?.message || "Could not assign conversation.");
+    }
+  };
+
+  const updateConvMeta = async (conv, patch, okText) => {
+    try {
+      const res = await api.patch(
+        `/communications/conversations/${conv.id}/meta`,
+        patch,
+        auth(),
+      );
+      const updated = res.data?.data;
+      if (updated) setSelectedConv(updated);
+      await Promise.all([loadInbox(), loadMeta()]);
+      if (okText) flash("success", okText);
+    } catch (err) {
+      flash("error", err.response?.data?.message || "Could not update conversation.");
+    }
+  };
+
+  const unblockConversation = async (conv) => {
+    try {
+      const res = await api.patch(
+        `/communications/conversations/${conv.id}/block`,
+        { is_blocked: false, is_spam: false },
+        auth(),
+      );
+      if (res.data?.data) setSelectedConv(res.data.data);
+      await Promise.all([loadInbox(), loadMeta()]);
+      flash("success", "Contact unblocked.");
+    } catch (err) {
+      flash("error", err.response?.data?.message || "Could not unblock contact.");
+    }
+  };
+
+  const toggleFlagMessage = async (msg) => {
+    if (!selectedConv) return;
+    try {
+      const res = await api.patch(
+        `/communications/conversations/${selectedConv.id}/messages/${msg.id}/flag`,
+        { is_flagged: !msg.is_flagged },
+        auth(),
+      );
+      setThread((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, is_flagged: Boolean(res.data?.data?.is_flagged) } : m)),
+      );
+    } catch (err) {
+      flash("error", err.response?.data?.message || "Could not flag message.");
+    }
+  };
+
+  const addLabel = async (e) => {
+    e.preventDefault();
+    if (!selectedConv || !labelDraft.trim()) return;
+    const next = [...new Set([...(selectedConv.labels || []), labelDraft.trim()])];
+    setLabelDraft("");
+    await updateConvMeta(selectedConv, { labels: next });
+  };
+
+  const removeLabel = async (lbl) => {
+    if (!selectedConv) return;
+    const next = (selectedConv.labels || []).filter((l) => l !== lbl);
+    await updateConvMeta(selectedConv, { labels: next });
+  };
+
+  const startWhatsAppCall = async (conv) => {
+    if (!waCapabilities?.enabled) {
+      flash("error", waCapabilities?.reason || "Calling is not enabled on this Meta WhatsApp number.");
+      return;
+    }
+    setCallingNow(true);
+    try {
+      await api.post(
+        "/communications/calls",
+        {
+          conversation_id: conv.id,
+          contact: conv.contact,
+          direction: "outbound",
+          recording_enabled: Boolean(waCapabilities?.record_calls_default),
+          mode: "initiate",
+        },
+        auth(),
+      );
+      flash("success", "WhatsApp call initiated. Check the Calls tab for status & recording.");
+      loadMeta();
+    } catch (err) {
+      flash("error", err.response?.data?.message || "Could not start WhatsApp call.");
+    } finally {
+      setCallingNow(false);
     }
   };
 
@@ -430,25 +744,57 @@ export default function CommunicationsPage() {
     [templates, selectedConv],
   );
 
-  if (!canView) {
+  if (!canAccessAnyComm) {
     return (
-      <AccessDenied message="You need communications:view permission to access Communications." />
+      <AccessDenied message="You do not have permission to access Communications." />
     );
   }
 
+  if (
+    urlChannel
+    && urlChannel !== "all"
+    && ["whatsapp", "telegram", "email", "meta", "sms"].includes(urlChannel)
+    && !allowedChannels.includes(urlChannel)
+  ) {
+    return (
+      <AccessDenied
+        message={`You need communications:${urlChannel} permission to access ${urlChannel.charAt(0).toUpperCase() + urlChannel.slice(1)}.`}
+      />
+    );
+  }
+
+  const activeChannelMeta =
+    convChannel && convChannel !== "all" ? CHANNEL_STYLE[convChannel] : null;
   const waReady = Boolean(channelStatus?.whatsapp?.configured);
-  const tgReady = Boolean(channelStatus?.telegram?.configured);
+  // Temporarily hidden: const tgReady = Boolean(channelStatus?.telegram?.configured);
 
   return (
     <div className="flex flex-col gap-5">
       {/* CoDesk animated hero banner */}
       <StudioHeroBanner
-        eyebrow="Omnichannel Messaging"
-        title="Communications Hub"
-        subtitle="Two-way WhatsApp & Telegram inbox, outbound delivery logs, broadcasts, and reusable templates."
-        icon={MessageSquare}
+        eyebrow={activeChannelMeta ? `${activeChannelMeta.label} Channel` : "Omnichannel Messaging"}
+        title={activeChannelMeta ? `${activeChannelMeta.label} Inbox` : "Communications Hub"}
+        subtitle={
+          activeChannelMeta
+            ? `Dedicated ${activeChannelMeta.label} team inbox — assign agents, internal notes, flag, block, convert to leads.`
+            : "Two-way WhatsApp & Telegram inbox, outbound delivery logs, broadcasts, and reusable templates."
+        }
+        icon={activeChannelMeta ? activeChannelMeta.icon : MessageSquare}
         actions={
           <>
+            {canOverview && (
+              <Button
+                size="sm"
+                variant="outline"
+                asChild
+                className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              >
+                <Link href="/communications/overview">
+                  <BarChart3 className="size-4" />
+                  Overview
+                </Link>
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -463,149 +809,186 @@ export default function CommunicationsPage() {
               <Button
                 size="sm"
                 onClick={() => {
-                  setComposeDefaults({ channel: "whatsapp", templateKey: "none" });
+                  const defaultCh =
+                    isChannelScoped && urlChannel !== "meta"
+                      ? urlChannel
+                      : allowedChannels.find((c) => c !== "meta") || "whatsapp";
+                  setComposeDefaults({ channel: defaultCh, templateKey: "none" });
                   setComposeOpen(true);
                 }}
                 className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
               >
                 <Send className="size-4" />
-                Compose / Broadcast
+                {isChannelScoped && urlChannel !== "meta"
+                  ? `Send ${CHANNEL_STYLE[urlChannel]?.label || ""}`.trim()
+                  : "Compose / Broadcast"}
               </Button>
             )}
           </>
         }
       >
-        <div className="relative flex flex-wrap items-center gap-2 border-t border-white/10 px-5 py-2.5 sm:px-6">
-          <Link
-            href="/settings?tab=channels"
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-          >
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                waReady ? "bg-emerald-400" : "bg-amber-400",
+        <div className="relative flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 px-5 py-2.5 sm:px-6">
+          <div className="flex flex-wrap items-center gap-2">
+            {(!isChannelScoped || urlChannel === "whatsapp") && (
+              <Link
+                href="/settings?tab=channels"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    waReady ? "bg-emerald-400" : "bg-amber-400",
+                  )}
+                />
+                WhatsApp: {waReady ? "Connected" : "Setup"}
+              </Link>
+            )}
+            {urlChannel === "whatsapp" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90">
+                {waCapabilities?.enabled ? (
+                  <PhoneCall className="size-3 text-emerald-400" />
+                ) : (
+                  <PhoneOff className="size-3 text-white/50" />
+                )}
+                Calling: {waCapabilities?.enabled ? "Enabled" : "Disabled in Meta"}
+              </span>
+            )}
+            {/* Temporarily hidden: Telegram & Email header pills
+            {(!isChannelScoped || urlChannel === "telegram") && (
+              <Link
+                href="/settings?tab=channels"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    tgReady ? "bg-emerald-400" : "bg-amber-400",
+                  )}
+                />
+                Telegram: {tgReady ? "Connected" : "Setup"}
+              </Link>
+            )}
+            */}
+            {(!isChannelScoped || urlChannel === "sms") && (
+              <Link
+                href="/settings?tab=email_sms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
+              >
+                <Settings className="size-3" />
+                {urlChannel === "sms" ? "SMS Gateway Settings" : "SMS Settings"}
+              </Link>
+            )}
+            {urlChannel === "meta" && (
+              <Link
+                href="/settings?tab=channels"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
+              >
+                <Settings className="size-3" />
+                Meta Webhook Settings
+              </Link>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-white/80 tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
+              <Send className="size-3 text-[#c3a6ff]" />
+              <strong className="font-semibold text-white">
+                {stats ? stats.total_messages.toLocaleString() : "—"}
+              </strong>
+              <span>outbound</span>
+              {stats && (
+                <span className="text-white/55">
+                  ({stats.sent_count} sent · {stats.failed_count} failed)
+                </span>
               )}
-            />
-            WhatsApp: {waReady ? "Connected" : "Setup"}
-          </Link>
-          <Link
-            href="/settings?tab=channels"
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-          >
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                tgReady ? "bg-emerald-400" : "bg-amber-400",
+            </span>
+            <span className="text-white/25">•</span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="size-3 text-emerald-400" />
+              <strong className="font-semibold text-white">
+                {stats ? `${stats.delivery_rate}%` : "—"}
+              </strong>
+              <span>delivered</span>
+            </span>
+            <span className="text-white/25">•</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Inbox className="size-3 text-sky-300" />
+              <strong className="font-semibold text-white">
+                {stats ? stats.open_conversations.toLocaleString() : "—"}
+              </strong>
+              <span>open</span>
+              {stats?.unread_conversations > 0 && (
+                <span className="text-amber-300">
+                  ({stats.unread_conversations} unread)
+                </span>
               )}
-            />
-            Telegram: {tgReady ? "Connected" : "Setup"}
-          </Link>
-          <Link
-            href="/settings?tab=email_sms"
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20"
-          >
-            <Settings className="size-3" />
-            Email & SMS Settings
-          </Link>
+            </span>
+            <span className="text-white/25">•</span>
+            <span className="inline-flex items-center gap-1.5">
+              <FileText className="size-3 text-amber-300" />
+              <strong className="font-semibold text-white">
+                {stats ? stats.active_templates.toLocaleString() : "—"}
+              </strong>
+              <span>templates</span>
+            </span>
+          </div>
         </div>
       </StudioHeroBanner>
-
-      {/* Live KPI strip */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <StudioKpiCard
-          index={1}
-          label="Total Outbound"
-          value={stats ? stats.total_messages.toLocaleString() : "—"}
-          sub={
-            stats
-              ? `${stats.sent_count} sent · ${stats.failed_count} failed`
-              : "All channels"
-          }
-          icon={Send}
-          tone="violet"
-        />
-        <StudioKpiCard
-          index={2}
-          label="Delivery Rate"
-          value={stats ? `${stats.delivery_rate}%` : "—"}
-          sub={
-            stats
-              ? `${stats.delivered_count} confirmed delivered/read`
-              : "Last dispatch ratio"
-          }
-          icon={CheckCircle2}
-          tone="emerald"
-        />
-        <StudioKpiCard
-          index={3}
-          label="Open Conversations"
-          value={stats ? stats.open_conversations.toLocaleString() : "—"}
-          sub={
-            stats
-              ? `${stats.unread_conversations} unread waiting`
-              : "Live inbox threads"
-          }
-          icon={Inbox}
-          tone="blue"
-        />
-        <StudioKpiCard
-          index={4}
-          label="Active Templates"
-          value={stats ? stats.active_templates.toLocaleString() : "—"}
-          sub="WhatsApp, Email, SMS & Telegram"
-          icon={FileText}
-          tone="orange"
-        />
-      </div>
-
-      {notice && (
-        <div
-          className={cn(
-            studioMotion.in,
-            "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
-          )}
-        >
-          {notice.type === "error" ? (
-            <XCircle className="size-4 shrink-0" />
-          ) : (
-            <CheckCircle2 className="size-4 shrink-0" />
-          )}
-          {notice.text}
-        </div>
-      )}
 
       <Tabs value={tab} onValueChange={setTab} className="gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
-            <TabsTrigger value="inbox" className="gap-1.5">
-              <Inbox className="size-3.5" />
-              Inbox
-              {stats?.unread_conversations > 0 && (
-                <Badge className="ml-0.5 px-1.5 py-0 text-[10px] tabular-nums">
-                  {stats.unread_conversations}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="outbox" className="gap-1.5">
-              <Send className="size-3.5" />
-              Outbox
-              {stats?.failed_count > 0 && (
-                <Badge variant="destructive" className="ml-0.5 px-1.5 py-0 text-[10px] tabular-nums">
-                  {stats.failed_count}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="templates" className="gap-1.5">
-              <FileText className="size-3.5" />
-              Templates
-            </TabsTrigger>
-            <TabsTrigger value="channels" className="gap-1.5">
-              <Settings className="size-3.5" />
-              Channels
-            </TabsTrigger>
+            {showInboxTab && (
+              <TabsTrigger value="inbox" className="gap-1.5">
+                <Inbox className="size-3.5" />
+                Inbox
+                {stats?.unread_conversations > 0 && (
+                  <Badge className="ml-0.5 px-1.5 py-0 text-[10px] tabular-nums">
+                    {stats.unread_conversations}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            )}
+            {showOutboxTab && (
+              <TabsTrigger value="outbox" className="gap-1.5">
+                <Send className="size-3.5" />
+                Outbox
+                {stats?.failed_count > 0 && (
+                  <Badge variant="destructive" className="ml-0.5 px-1.5 py-0 text-[10px] tabular-nums">
+                    {stats.failed_count}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            )}
+            {showCallsTab && (
+              <TabsTrigger value="calls" className="gap-1.5">
+                {waCapabilities?.enabled ? (
+                  <PhoneCall className="size-3.5 text-emerald-600" />
+                ) : (
+                  <PhoneOff className="size-3.5 text-muted-foreground" />
+                )}
+                Calls
+                {stats?.calls_today > 0 && (
+                  <Badge variant="info" className="ml-0.5 px-1.5 py-0 text-[10px] tabular-nums">
+                    {stats.calls_today}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            )}
+            {showTemplatesTab && (
+              <TabsTrigger value="templates" className="gap-1.5">
+                <FileText className="size-3.5" />
+                Templates
+              </TabsTrigger>
+            )}
           </TabsList>
 
           {tab === "outbox" && (
@@ -633,277 +1016,778 @@ export default function CommunicationsPage() {
           )}
         </div>
 
-        {/* ── TAB 1: INBOX ────────────────────────────────────────────── */}
+        {/* ── TAB 1: TEAM INBOX ───────────────────────────────────────── */}
         <TabsContent value="inbox">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[360px_1fr]">
-            {/* Conversations list */}
-            <StudioSection
-              index={2}
-              noPadding
-              className="flex max-h-[68vh] flex-col"
-            >
-              <div className="flex flex-col gap-2.5 border-b border-border p-3.5">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    className="h-9 pl-9 text-[13px]"
-                    placeholder="Search contact or lead..."
-                    value={convSearch}
-                    onChange={(e) => setConvSearch(e.target.value)}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Select value={convChannel} onValueChange={setConvChannel}>
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All channels</SelectItem>
-                      <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                      <SelectItem value="telegram">Telegram</SelectItem>
-                      <SelectItem value="email">Email</SelectItem>
-                      <SelectItem value="meta">Meta</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Select value={convStatus} onValueChange={setConvStatus}>
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All statuses</SelectItem>
-                      <SelectItem value="open">Open</SelectItem>
-                      <SelectItem value="closed">Closed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setConvUnreadOnly((u) => !u)}
-                  className={cn(
-                    "self-start rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer",
-                    convUnreadOnly
-                      ? "border-[#6a2ff0] bg-[#6a2ff0]/10 text-[#6a2ff0] dark:border-[#a47bff] dark:text-[#c3a6ff]"
-                      : "border-border text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {convUnreadOnly ? "Showing unread only" : "Filter unread only"}
-                </button>
-              </div>
-
-              <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-2.5">
-                {loadingInbox ? (
-                  <div className="flex justify-center py-10">
-                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                  </div>
-                ) : conversations.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 py-10 text-center px-4">
-                    <StudioIconTile icon={Inbox} tone="slate" />
-                    <p className="text-[13px] font-medium text-foreground">
-                      No conversations found
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Inbound WhatsApp, Telegram, or Meta messages appear here automatically.
-                    </p>
-                  </div>
-                ) : (
-                  conversations.map((conv) => {
-                    const ch = CHANNEL_STYLE[conv.channel] || CHANNEL_STYLE.whatsapp;
-                    const active = selectedConv?.id === conv.id;
-                    return (
-                      <button
-                        key={conv.id}
-                        type="button"
-                        onClick={() => openConversation(conv)}
+          <div className="flex flex-col gap-3">
+            {/* Quick view filter strip */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {INBOX_VIEWS.map((v) => {
+                const count =
+                  v.key === "mine"
+                    ? stats?.assigned_to_me
+                    : v.key === "unassigned"
+                      ? stats?.unassigned_conversations
+                      : v.key === "unread"
+                        ? stats?.unread_conversations
+                        : v.key === "flagged"
+                          ? stats?.flagged_conversations
+                          : v.key === "blocked"
+                            ? stats?.blocked_conversations
+                            : null;
+                const active = convView === v.key;
+                return (
+                  <button
+                    key={v.key}
+                    type="button"
+                    onClick={() => setConvView(v.key)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-all cursor-pointer",
+                      active
+                        ? "border-[#6a2ff0] bg-[#6a2ff0] text-white shadow-xs"
+                        : "border-border bg-card text-muted-foreground hover:border-[#6a2ff0]/40 hover:text-foreground",
+                    )}
+                  >
+                    {v.key === "flagged" && <Flag className="size-3" />}
+                    {v.key === "blocked" && <Ban className="size-3" />}
+                    {v.label}
+                    {typeof count === "number" && count > 0 && (
+                      <span
                         className={cn(
-                          "w-full rounded-xl border p-3 text-left transition-all duration-150 cursor-pointer",
-                          active
-                            ? "border-[#6a2ff0] bg-[#6a2ff0]/8 dark:border-[#a47bff] dark:bg-[#a47bff]/12"
-                            : "border-transparent hover:border-border hover:bg-muted/60",
+                          "rounded-full px-1.5 text-[10px] tabular-nums",
+                          active ? "bg-white/25 text-white" : "bg-muted text-foreground",
                         )}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="truncate text-[13px] font-semibold text-foreground">
-                            {conv.contact_name || conv.lead?.name || conv.contact}
-                          </span>
-                          <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
-                            {fmtRelative(conv.last_message_at || conv.updated_at)}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <Badge variant={ch.badge} className="px-1.5 py-0 text-[10px]">
-                              {ch.label}
-                            </Badge>
-                            <span className="truncate text-[11px] text-muted-foreground">
-                              {conv.contact}
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[370px_1fr]">
+              {/* Conversations list */}
+              <StudioSection
+                index={2}
+                noPadding
+                className="flex h-[calc(100vh-280px)] min-h-[520px] flex-col"
+              >
+                <div className="flex items-center gap-2 border-b border-border p-3">
+                  <div className="relative min-w-0 flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      className="h-9 pl-9 text-[13px]"
+                      placeholder="Search contact, lead, or message..."
+                      value={convSearch}
+                      onChange={(e) => setConvSearch(e.target.value)}
+                    />
+                  </div>
+                  {!isChannelScoped && (
+                    <Select value={convChannel} onValueChange={setConvChannel}>
+                      <SelectTrigger className="h-9 w-32 shrink-0 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All</SelectItem>
+                        {["whatsapp", "telegram", "email", "meta"]
+                          .filter((ch) => allowedChannels.includes(ch))
+                          .map((ch) => (
+                            <SelectItem key={ch} value={ch}>
+                              {CHANNEL_STYLE[ch]?.label || ch}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
+                <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-2.5">
+                  {loadingInbox ? (
+                    <div className="flex justify-center py-10">
+                      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : conversations.length === 0 ? (
+                    <div className="flex flex-col items-center gap-2 py-10 text-center px-4">
+                      <StudioIconTile icon={Inbox} tone="slate" />
+                      <p className="text-[13px] font-medium text-foreground">
+                        No conversations in this view
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Switch view tabs or adjust filters to see other chats.
+                      </p>
+                    </div>
+                  ) : (
+                    conversations.map((conv) => {
+                      const ch = CHANNEL_STYLE[conv.channel] || CHANNEL_STYLE.whatsapp;
+                      const active = selectedConv?.id === conv.id;
+                      return (
+                        <button
+                          key={conv.id}
+                          type="button"
+                          onClick={() => openConversation(conv)}
+                          className={cn(
+                            "w-full rounded-xl border p-3 text-left transition-all duration-150 cursor-pointer",
+                            active
+                              ? "border-[#6a2ff0] bg-[#6a2ff0]/8 dark:border-[#a47bff] dark:bg-[#a47bff]/12"
+                              : "border-transparent hover:border-border hover:bg-muted/60",
+                            conv.is_blocked && "opacity-75",
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              {conv.is_flagged && <Flag className="size-3 shrink-0 fill-amber-500 text-amber-500" />}
+                              {conv.is_blocked && <Ban className="size-3 shrink-0 text-red-500" />}
+                              {conv.is_muted && <BellOff className="size-3 shrink-0 text-muted-foreground" />}
+                              <span className="truncate text-[13px] font-semibold text-foreground">
+                                {conv.contact_name || conv.lead?.name || conv.contact}
+                              </span>
+                            </div>
+                            <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+                              {fmtRelative(conv.last_message_at || conv.updated_at)}
                             </span>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1">
-                            {conv.status === "closed" && (
-                              <Badge variant="slate" className="px-1.5 py-0 text-[10px]">
-                                Closed
+                          {conv.last_message_preview && (
+                            <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                              {conv.last_message_preview}
+                            </p>
+                          )}
+                          <div className="mt-1.5 flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1 flex-wrap">
+                              <Badge variant={ch.badge} className="px-1.5 py-0 text-[9.5px]">
+                                {ch.label}
                               </Badge>
+                              {conv.priority && conv.priority !== "medium" && (
+                                <Badge variant={(PRIORITY_STYLE[conv.priority] || PRIORITY_STYLE.medium).badge} className="px-1.5 py-0 text-[9.5px]">
+                                  {conv.priority}
+                                </Badge>
+                              )}
+                              {conv.assignee?.name && (
+                                <span className="truncate text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff]">
+                                  @{conv.assignee.name.split(" ")[0]}
+                                </span>
+                              )}
+                              {conv.lead_id && (
+                                <Badge variant="success" className="px-1 py-0 text-[9px]">Lead</Badge>
+                              )}
+                              {conv.student_id && (
+                                <Badge variant="info" className="px-1 py-0 text-[9px]">Student</Badge>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {conv.status !== "open" && (
+                                <Badge variant="slate" className="px-1.5 py-0 text-[9.5px] capitalize">
+                                  {conv.status}
+                                </Badge>
+                              )}
+                              {conv.unread_count > 0 && (
+                                <Badge className="px-1.5 py-0 text-[10px] tabular-nums">
+                                  {conv.unread_count}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </StudioSection>
+
+              {/* Active thread pane */}
+              <StudioSection
+                index={3}
+                noPadding
+                className="flex h-[calc(100vh-280px)] min-h-[520px] flex-col"
+              >
+                {!selectedConv ? (
+                  <div className="m-auto flex flex-col items-center gap-3 p-8 text-center">
+                    <StudioIconTile icon={MessageSquare} tone="violet" size="lg" />
+                    <div>
+                      <h3 className="text-[15px] font-semibold text-foreground">
+                        Select a conversation
+                      </h3>
+                      <p className="mt-1 max-w-xs text-[13px] text-muted-foreground">
+                        Assign staff, post internal notes with @mentions, flag or block contacts, convert to leads, or manage WhatsApp calls.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Header Row 1: Contact + Primary Actions */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <StudioIconTile
+                          icon={(CHANNEL_STYLE[selectedConv.channel] || CHANNEL_STYLE.whatsapp).icon}
+                          tone={(CHANNEL_STYLE[selectedConv.channel] || CHANNEL_STYLE.whatsapp).tone}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-[14px] font-semibold text-foreground">
+                              {selectedConv.contact_name ||
+                                selectedConv.lead?.name ||
+                                selectedConv.contact}
+                            </span>
+                            {selectedConv.is_blocked && (
+                              <Badge variant="destructive" className="text-[9.5px]">Blocked</Badge>
                             )}
-                            {conv.unread_count > 0 && (
-                              <Badge className="px-1.5 py-0 text-[10px] tabular-nums">
-                                {conv.unread_count}
-                              </Badge>
+                            {selectedConv.is_spam && (
+                              <Badge variant="orange" className="text-[9.5px]">Spam</Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className="capitalize">{selectedConv.channel}</span>
+                            <span>·</span>
+                            <span className="font-mono">{selectedConv.contact}</span>
+                            {selectedConv.channel === "whatsapp" && (
+                              <>
+                                <span>·</span>
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1 font-medium",
+                                    isInside24hWindow(selectedConv) ? "text-emerald-600" : "text-amber-600",
+                                  )}
+                                >
+                                  <Clock className="size-3" />
+                                  {isInside24hWindow(selectedConv) ? "24h window open" : "Template required"}
+                                </span>
+                              </>
                             )}
                           </div>
                         </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </StudioSection>
+                      </div>
 
-            {/* Active thread pane */}
-            <StudioSection
-              index={3}
-              noPadding
-              className="flex min-h-[54vh] max-h-[68vh] flex-col"
-            >
-              {!selectedConv ? (
-                <div className="m-auto flex flex-col items-center gap-3 p-8 text-center">
-                  <StudioIconTile icon={MessageSquare} tone="violet" size="lg" />
-                  <div>
-                    <h3 className="text-[15px] font-semibold text-foreground">
-                      Select a conversation
-                    </h3>
-                    <p className="mt-1 max-w-xs text-[13px] text-muted-foreground">
-                      Reply directly, insert a saved template, or mark threads resolved.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <StudioIconTile
-                        icon={(CHANNEL_STYLE[selectedConv.channel] || CHANNEL_STYLE.whatsapp).icon}
-                        tone={(CHANNEL_STYLE[selectedConv.channel] || CHANNEL_STYLE.whatsapp).tone}
-                      />
-                      <div className="min-w-0">
-                        <div className="truncate text-[14px] font-semibold text-foreground">
-                          {selectedConv.contact_name ||
-                            selectedConv.lead?.name ||
-                            selectedConv.contact}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <span className="capitalize">{selectedConv.channel}</span>
-                          <span>·</span>
-                          <span className="font-mono">{selectedConv.contact}</span>
-                        </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {/* Lead / Student actions */}
+                        {selectedConv.lead?.id ? (
+                          <Button size="sm" variant="outline" className="h-8 text-xs" asChild>
+                            <Link href={`/leads/${selectedConv.lead.id}`}>
+                              View Lead
+                              <ExternalLink className="size-3" />
+                            </Link>
+                          </Button>
+                        ) : canCreateLead ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                            onClick={() => setConvertModalOpen(true)}
+                          >
+                            <UserPlus className="size-3.5" />
+                            Convert to Lead
+                          </Button>
+                        ) : null}
+
+                        {selectedConv.student?.id && (
+                          <Button size="sm" variant="outline" className="h-8 text-xs" asChild>
+                            <Link href={`/students/${selectedConv.student.id}`}>
+                              <GraduationCap className="size-3.5" />
+                              Student
+                            </Link>
+                          </Button>
+                        )}
+
+                        {canUpdate && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2"
+                            title="Link existing Lead or Student"
+                            onClick={() => setLinkModalOpen(true)}
+                          >
+                            <Link2 className="size-3.5" />
+                          </Button>
+                        )}
+
+                        {/* WhatsApp Call button — auto-disabled when not enabled in Meta */}
+                        {selectedConv.channel === "whatsapp" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs"
+                            disabled={!waCapabilities?.enabled || callingNow || selectedConv.is_blocked}
+                            title={
+                              waCapabilities?.enabled
+                                ? "Start WhatsApp call (with recording option)"
+                                : waCapabilities?.reason || "Calling not enabled on this Meta WhatsApp number"
+                            }
+                            onClick={() => startWhatsAppCall(selectedConv)}
+                          >
+                            {waCapabilities?.enabled ? (
+                              <PhoneCall className="size-3.5 text-emerald-600" />
+                            ) : (
+                              <PhoneOff className="size-3.5 text-muted-foreground" />
+                            )}
+                            {waCapabilities?.enabled ? "Call" : "Calling Off"}
+                          </Button>
+                        )}
+
+                        {/* Block / Unblock */}
+                        {canUpdate && (
+                          selectedConv.is_blocked ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 text-xs"
+                              onClick={() => unblockConversation(selectedConv)}
+                            >
+                              Unblock
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-2 text-red-600 hover:bg-red-500/10 hover:text-red-700"
+                              title="Block / Mark Spam"
+                              onClick={() => setBlockModalOpen(true)}
+                            >
+                              <Ban className="size-3.5" />
+                            </Button>
+                          )
+                        )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {selectedConv.lead?.id && (
-                        <Button size="sm" variant="outline" asChild>
-                          <Link href="/leads">
-                            View Lead
-                            <ExternalLink className="size-3.5" />
-                          </Link>
-                        </Button>
-                      )}
-                      {canUpdate && (
+
+                    {/* Header Row 2: Assignment, Status, Priority, Flag, Mute, Labels */}
+                    {canUpdate && (
+                      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-2">
+                        <Select
+                          value={selectedConv.assignee_id || "unassigned"}
+                          onValueChange={(v) => assignConversation(selectedConv, v)}
+                        >
+                          <SelectTrigger className="h-7 w-40 bg-card text-[11px]">
+                            <SelectValue placeholder="Assign to..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="unassigned">Unassigned</SelectItem>
+                            {users.map((u) => (
+                              <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+
+                        <Select
+                          value={selectedConv.status}
+                          onValueChange={(v) => updateConvMeta(selectedConv, { status: v }, `Status set to ${v}.`)}
+                        >
+                          <SelectTrigger className="h-7 w-28 bg-card text-[11px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="open">Open</SelectItem>
+                            <SelectItem value="pending">Pending</SelectItem>
+                            <SelectItem value="snoozed">Snoozed</SelectItem>
+                            <SelectItem value="closed">Closed</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        <Select
+                          value={selectedConv.priority || "medium"}
+                          onValueChange={(v) => updateConvMeta(selectedConv, { priority: v }, `Priority set to ${v}.`)}
+                        >
+                          <SelectTrigger className="h-7 w-24 bg-card text-[11px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="low">Low</SelectItem>
+                            <SelectItem value="medium">Medium</SelectItem>
+                            <SelectItem value="high">High</SelectItem>
+                            <SelectItem value="urgent">Urgent</SelectItem>
+                          </SelectContent>
+                        </Select>
+
                         <Button
                           size="sm"
-                          variant={selectedConv.status === "open" ? "outline" : "default"}
-                          onClick={() => toggleConversationStatus(selectedConv)}
+                          variant={selectedConv.is_flagged ? "default" : "outline"}
+                          className={cn(
+                            "h-7 px-2 text-[11px]",
+                            selectedConv.is_flagged && "bg-amber-500 text-white hover:bg-amber-600",
+                          )}
+                          onClick={() =>
+                            updateConvMeta(
+                              selectedConv,
+                              { is_flagged: !selectedConv.is_flagged },
+                              !selectedConv.is_flagged ? "Conversation flagged." : "Flag cleared.",
+                            )
+                          }
                         >
-                          {selectedConv.status === "open" ? "Mark Closed" : "Reopen"}
+                          <Flag className="size-3" />
+                          {selectedConv.is_flagged ? "Flagged" : "Flag"}
                         </Button>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px]"
+                          title={selectedConv.is_muted ? "Unmute notifications" : "Mute notifications"}
+                          onClick={() =>
+                            updateConvMeta(
+                              selectedConv,
+                              { is_muted: !selectedConv.is_muted },
+                              selectedConv.is_muted ? "Notifications unmuted." : "Notifications muted.",
+                            )
+                          }
+                        >
+                          {selectedConv.is_muted ? <BellOff className="size-3" /> : <Bell className="size-3" />}
+                        </Button>
+
+                        {/* Inline Labels */}
+                        <div className="flex flex-wrap items-center gap-1 ml-auto">
+                          {(selectedConv.labels || []).map((lbl) => (
+                            <span
+                              key={lbl}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#6a2ff0]/25 bg-[#6a2ff0]/10 px-2 py-0.5 text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff]"
+                            >
+                              <Tag className="size-2.5" />
+                              {lbl}
+                              <button
+                                type="button"
+                                onClick={() => removeLabel(lbl)}
+                                className="hover:text-red-500 cursor-pointer"
+                              >
+                                <X className="size-2.5" />
+                              </button>
+                            </span>
+                          ))}
+                          <form onSubmit={addLabel} className="inline-flex items-center">
+                            <Input
+                              className="h-7 w-24 bg-card px-2 text-[10.5px]"
+                              placeholder="+ label"
+                              value={labelDraft}
+                              onChange={(e) => setLabelDraft(e.target.value)}
+                            />
+                          </form>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Blocked Banner */}
+                    {selectedConv.is_blocked && (
+                      <div className="flex items-center justify-between gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                        <span className="flex items-center gap-1.5">
+                          <ShieldAlert className="size-3.5 shrink-0" />
+                          Contact blocked{selectedConv.block_reason ? `: ${selectedConv.block_reason}` : ""}. Outbound replies are disabled; internal notes remain enabled.
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Thread Stream */}
+                    <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-muted/20 p-4">
+                      {loadingThread ? (
+                        <div className="m-auto">
+                          <Loader2 className="size-5 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : thread.length === 0 ? (
+                        <p className="m-auto text-[13px] text-muted-foreground">
+                          No messages recorded in this thread yet.
+                        </p>
+                      ) : (
+                        thread.map((msg) => {
+                          if (msg.message_type === "system") {
+                            return (
+                              <div key={msg.id} className="my-1 flex justify-center">
+                                <span className="rounded-full border border-border bg-card/90 px-3 py-0.5 text-[10.5px] text-muted-foreground shadow-2xs">
+                                  {msg.body} · {fmtRelative(msg.created_at)}
+                                </span>
+                              </div>
+                            );
+                          }
+
+                          if (msg.is_internal || msg.message_type === "note") {
+                            return (
+                              <div
+                                key={msg.id}
+                                className="self-end max-w-[82%] rounded-2xl rounded-br-sm border border-amber-300/80 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-950 shadow-xs dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100"
+                              >
+                                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                                  <Lock className="size-3" />
+                                  Internal Note (Team only)
+                                  {msg.is_flagged && <Flag className="size-3 fill-amber-500 text-amber-500" />}
+                                </div>
+                                <div className="whitespace-pre-wrap break-words">{msg.body}</div>
+                                <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-amber-700/80 dark:text-amber-300/80 tabular-nums">
+                                  {msg.sender?.name && <span>{msg.sender.name} ·</span>}
+                                  <span>{new Date(msg.created_at).toLocaleString()}</span>
+                                  {canUpdate && (
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleFlagMessage(msg)}
+                                      className="hover:text-amber-900 cursor-pointer"
+                                      title="Flag note"
+                                    >
+                                      <Flag className={cn("size-3", msg.is_flagged && "fill-amber-500 text-amber-500")} />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          }
+
+                          if (msg.message_type === "call") {
+                            const audioSrc = msg.media_url
+                              ? msg.media_url.startsWith("http")
+                                ? msg.media_url
+                                : `${API_ORIGIN}${msg.media_url}`
+                              : null;
+                            return (
+                              <div
+                                key={msg.id}
+                                className={cn(
+                                  "max-w-[82%] rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-[13px] text-foreground shadow-xs",
+                                  msg.direction === "outbound" ? "self-end" : "self-start",
+                                )}
+                              >
+                                <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
+                                  <PhoneCall className="size-4" />
+                                  {msg.body}
+                                </div>
+                                {audioSrc && (
+                                  <audio controls preload="none" src={audioSrc} className="mt-2 h-8 w-64 max-w-full">
+                                    <track kind="captions" />
+                                  </audio>
+                                )}
+                                <div className="mt-1 text-[10px] text-muted-foreground tabular-nums">
+                                  {new Date(msg.created_at).toLocaleString()}
+                                </div>
+                              </div>
+                            );
+                          }
+
+                          const isOut = msg.direction === "outbound";
+                          return (
+                            <div
+                              key={msg.id}
+                              className={cn(
+                                "group relative max-w-[78%] rounded-2xl px-4 py-2.5 text-[13px] leading-5 shadow-xs",
+                                isOut
+                                  ? "self-end rounded-br-sm bg-[#6a2ff0] text-white"
+                                  : "self-start rounded-bl-sm border border-border bg-card text-foreground",
+                                msg.is_flagged && "ring-2 ring-amber-400",
+                              )}
+                            >
+                              {msg.is_flagged && (
+                                <div className={cn("mb-0.5 flex items-center gap-1 text-[10px] font-semibold", isOut ? "text-amber-200" : "text-amber-600")}>
+                                  <Flag className="size-2.5 fill-current" /> Flagged
+                                </div>
+                              )}
+                              <div className="whitespace-pre-wrap break-words">{msg.body}</div>
+                              <div
+                                className={cn(
+                                  "mt-1 flex items-center gap-1.5 text-[10px] tabular-nums",
+                                  isOut
+                                    ? "justify-end text-white/75"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {msg.sender?.name && <span>{msg.sender.name} ·</span>}
+                                <span>{new Date(msg.created_at).toLocaleString()}</span>
+                                {isOut && (
+                                  msg.status === "read" ? (
+                                    <CheckCheck className="size-3.5 text-sky-300" />
+                                  ) : msg.status === "delivered" ? (
+                                    <CheckCheck className="size-3.5" />
+                                  ) : msg.status === "failed" ? (
+                                    <XCircle className="size-3.5 text-red-300" />
+                                  ) : (
+                                    <Check className="size-3.5" />
+                                  )
+                                )}
+                                {canUpdate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleFlagMessage(msg)}
+                                    className="opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                    title={msg.is_flagged ? "Unflag message" : "Flag message"}
+                                  >
+                                    <Flag className={cn("size-3", msg.is_flagged && "fill-amber-400 text-amber-400 opacity-100")} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
                       )}
                     </div>
-                  </div>
 
-                  <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-muted/20 p-5">
-                    {loadingThread ? (
-                      <div className="m-auto">
-                        <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                      </div>
-                    ) : thread.length === 0 ? (
-                      <p className="m-auto text-[13px] text-muted-foreground">
-                        No messages recorded in this thread yet.
-                      </p>
-                    ) : (
-                      thread.map((msg) => (
-                        <div
-                          key={msg.id}
-                          className={cn(
-                            "max-w-[78%] rounded-2xl px-4 py-2.5 text-[13px] leading-5 shadow-xs",
-                            msg.direction === "outbound"
-                              ? "self-end rounded-br-sm bg-[#6a2ff0] text-white"
-                              : "self-start rounded-bl-sm border border-border bg-card text-foreground",
-                          )}
-                        >
-                          <div className="whitespace-pre-wrap break-words">{msg.body}</div>
-                          <div
-                            className={cn(
-                              "mt-1 flex items-center gap-1.5 text-[10px] tabular-nums",
-                              msg.direction === "outbound"
-                                ? "justify-end text-white/75"
-                                : "text-muted-foreground",
-                            )}
-                          >
-                            {msg.sender?.name && <span>{msg.sender.name} ·</span>}
-                            <span>{new Date(msg.created_at).toLocaleString()}</span>
+                    {/* Dual-mode Composer (Reply vs Internal Note) */}
+                    {canCreate && (
+                      <form
+                        onSubmit={sendReply}
+                        className={cn(
+                          "flex flex-col gap-2 border-t border-border p-3.5 transition-colors",
+                          composerMode === "note"
+                            ? "bg-amber-50/70 dark:bg-amber-500/10"
+                            : "bg-card",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setComposerMode("reply")}
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
+                                composerMode === "reply"
+                                  ? "bg-card text-foreground shadow-2xs"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              <Send className="size-3" />
+                              Reply
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setComposerMode("note")}
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
+                                composerMode === "note"
+                                  ? "bg-amber-500 text-white shadow-2xs"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              <Lock className="size-3" />
+                              Internal Note
+                            </button>
                           </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
 
-                  {canCreate && (
-                    <form
-                      onSubmit={sendReply}
-                      className="flex flex-col gap-2 border-t border-border bg-card p-3.5"
-                    >
-                      {replyTemplates.length > 0 && (
-                        <div className="flex items-center gap-2">
-                          <Sparkles className="size-3.5 text-[#6a2ff0] dark:text-[#c3a6ff]" />
-                          <Select
-                            value=""
-                            onValueChange={(val) => {
-                              const tpl = replyTemplates.find((t) => t.id === val);
-                              if (tpl) setReply(tpl.body);
-                            }}
-                          >
-                            <SelectTrigger className="h-7 w-56 text-[11px]">
-                              <SelectValue placeholder="Quick-insert template..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {replyTemplates.map((t) => (
-                                <SelectItem key={t.id} value={t.id}>
-                                  {t.key}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder={`Reply via ${selectedConv.channel}...`}
-                          value={reply}
-                          onChange={(e) => setReply(e.target.value)}
-                        />
-                        <Button type="submit" disabled={sendingReply || !reply.trim()}>
-                          {sendingReply ? (
-                            <Loader2 className="size-4 animate-spin" />
-                          ) : (
-                            <Send className="size-4" />
+                          {composerMode === "reply" && replyTemplates.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <Sparkles className="size-3.5 text-[#6a2ff0] dark:text-[#c3a6ff]" />
+                              <Select
+                                value=""
+                                onValueChange={(val) => {
+                                  const tpl = replyTemplates.find((t) => t.id === val);
+                                  if (tpl) {
+                                    setReply(tpl.body);
+                                    setReplyTemplateKey(tpl.key);
+                                  }
+                                }}
+                              >
+                                <SelectTrigger className="h-7 w-48 text-[11px]">
+                                  <SelectValue placeholder="Insert template..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {replyTemplates.map((t) => (
+                                    <SelectItem key={t.id} value={t.id}>
+                                      {t.key}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
                           )}
-                          Send
-                        </Button>
-                      </div>
-                    </form>
-                  )}
-                </>
-              )}
-            </StudioSection>
+
+                          {composerMode === "note" && (
+                            <div className="flex items-center gap-1.5">
+                              <AtSign className="size-3.5 text-amber-600" />
+                              <Select
+                                value=""
+                                onValueChange={(uid) => {
+                                  const u = users.find((x) => x.id === uid);
+                                  if (!u) return;
+                                  setNoteMentions((prev) => (prev.includes(uid) ? prev : [...prev, uid]));
+                                  setReply((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}@${u.name} `);
+                                }}
+                              >
+                                <SelectTrigger className="h-7 w-44 text-[11px]">
+                                  <SelectValue placeholder="Mention teammate..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {users.map((u) => (
+                                    <SelectItem key={u.id} value={u.id}>
+                                      {u.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
+                        </div>
+
+                        {composerMode === "note" && noteMentions.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {noteMentions.map((uid) => {
+                              const u = users.find((x) => x.id === uid);
+                              return (
+                                <Badge key={uid} variant="orange" className="gap-1 text-[10px]">
+                                  @{u?.name || "User"}
+                                  <button
+                                    type="button"
+                                    onClick={() => setNoteMentions((prev) => prev.filter((id) => id !== uid))}
+                                    className="cursor-pointer"
+                                  >
+                                    <X className="size-2.5" />
+                                  </button>
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {composerMode === "reply" && selectedConv.channel === "whatsapp" && !isInside24hWindow(selectedConv) && !selectedConv.is_blocked && (
+                          <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                            More than 24h since last customer message — Meta requires an approved WhatsApp template to restart this chat.
+                          </p>
+                        )}
+
+                        {composerMode === "reply" && selectedConv.channel === "email" && !selectedConv.is_blocked && (
+                          <Input
+                            className="h-8 text-xs"
+                            placeholder={`Subject (default: Re: ${selectedConv.contact_name || "Your inquiry"})`}
+                            value={replySubject}
+                            onChange={(e) => setReplySubject(e.target.value)}
+                          />
+                        )}
+
+                        <div className="flex gap-2">
+                          <Input
+                            disabled={composerMode === "reply" && selectedConv.is_blocked}
+                            placeholder={
+                              composerMode === "note"
+                                ? "Write an internal note (visible only to staff)..."
+                                : selectedConv.is_blocked
+                                  ? "Unblock contact to send replies..."
+                                  : `Reply via ${selectedConv.channel}...`
+                            }
+                            value={reply}
+                            onChange={(e) => setReply(e.target.value)}
+                          />
+                          <Button
+                            type="submit"
+                            className={cn(composerMode === "note" && "bg-amber-600 text-white hover:bg-amber-700")}
+                            disabled={
+                              sendingReply
+                              || !reply.trim()
+                              || (composerMode === "reply" && selectedConv.is_blocked)
+                            }
+                          >
+                            {sendingReply ? (
+                              <Loader2 className="size-4 animate-spin" />
+                            ) : composerMode === "note" ? (
+                              <Lock className="size-4" />
+                            ) : (
+                              <Send className="size-4" />
+                            )}
+                            {composerMode === "note" ? "Post Note" : "Send"}
+                          </Button>
+                        </div>
+                      </form>
+                    )}
+                  </>
+                )}
+              </StudioSection>
+            </div>
           </div>
+        </TabsContent>
+
+        {/* ── TAB 1B: WHATSAPP CALLS & RECORDINGS ─────────────────────── */}
+        <TabsContent value="calls">
+          <CallLogsPanel
+            token={token}
+            capabilities={waCapabilities}
+            refreshingCaps={refreshingCaps}
+            onRefreshCapabilities={refreshWaCapabilities}
+            users={users}
+          />
         </TabsContent>
 
         {/* ── TAB 2: OUTBOX ───────────────────────────────────────────── */}
@@ -929,24 +1813,29 @@ export default function CommunicationsPage() {
                   }}
                 />
               </div>
-              <Select
-                value={msgChannel}
-                onValueChange={(v) => {
-                  setMsgPage(1);
-                  setMsgChannel(v);
-                }}
-              >
-                <SelectTrigger className="h-9 w-36 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All channels</SelectItem>
-                  <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                  <SelectItem value="email">Email</SelectItem>
-                  <SelectItem value="sms">SMS</SelectItem>
-                  <SelectItem value="telegram">Telegram</SelectItem>
-                </SelectContent>
-              </Select>
+              {!isChannelScoped && (
+                <Select
+                  value={msgChannel}
+                  onValueChange={(v) => {
+                    setMsgPage(1);
+                    setMsgChannel(v);
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-36 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All channels</SelectItem>
+                    {["whatsapp", "email", "sms", "telegram"]
+                      .filter((ch) => allowedChannels.includes(ch))
+                      .map((ch) => (
+                        <SelectItem key={ch} value={ch}>
+                          {CHANNEL_STYLE[ch]?.label || ch}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
               <Select
                 value={msgStatus}
                 onValueChange={(v) => {
@@ -1140,18 +2029,23 @@ export default function CommunicationsPage() {
                 onChange={(e) => setTplSearch(e.target.value)}
               />
             </div>
-            <Select value={tplChannel} onValueChange={setTplChannel}>
-              <SelectTrigger className="h-9 w-36 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All channels</SelectItem>
-                <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                <SelectItem value="email">Email</SelectItem>
-                <SelectItem value="sms">SMS</SelectItem>
-                <SelectItem value="telegram">Telegram</SelectItem>
-              </SelectContent>
-            </Select>
+            {!isChannelScoped && (
+              <Select value={tplChannel} onValueChange={setTplChannel}>
+                <SelectTrigger className="h-9 w-36 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All channels</SelectItem>
+                  {["whatsapp", "email", "sms", "telegram"]
+                    .filter((ch) => allowedChannels.includes(ch))
+                    .map((ch) => (
+                      <SelectItem key={ch} value={ch}>
+                        {CHANNEL_STYLE[ch]?.label || ch}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            )}
             <Select value={tplActiveFilter} onValueChange={setTplActiveFilter}>
               <SelectTrigger className="h-9 w-32 text-xs">
                 <SelectValue />
@@ -1399,92 +2293,6 @@ export default function CommunicationsPage() {
           )}
         </TabsContent>
 
-        {/* ── TAB 4: CHANNELS OVERVIEW ────────────────────────────────── */}
-        <TabsContent value="channels">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {[
-              {
-                key: "whatsapp",
-                title: "WhatsApp Cloud API",
-                desc: "Two-way admissions messaging, templates, and Meta Cloud API delivery.",
-                configured: waReady,
-                href: "/settings?tab=channels",
-                count: stats?.by_channel?.whatsapp || 0,
-              },
-              {
-                key: "telegram",
-                title: "Telegram Bot",
-                desc: "Instant student & counselor updates via bot webhook integration.",
-                configured: tgReady,
-                href: "/settings?tab=channels",
-                count: stats?.by_channel?.telegram || 0,
-              },
-              {
-                key: "email",
-                title: "Email (SMTP)",
-                desc: "Encrypted SMTP settings configured inside Settings Center.",
-                configured: null,
-                href: "/settings?tab=email_sms",
-                count: stats?.by_channel?.email || 0,
-              },
-              {
-                key: "sms",
-                title: "Text.lk SMS Gateway",
-                desc: "Fast transactional alerts, fee reminders, and intake broadcasts.",
-                configured: null,
-                href: "/settings?tab=email_sms",
-                count: stats?.by_channel?.sms || 0,
-              },
-            ].map((item, idx) => {
-              const ch = CHANNEL_STYLE[item.key] || CHANNEL_STYLE.whatsapp;
-              return (
-                <div
-                  key={item.key}
-                  style={{ "--i": idx + 1 }}
-                  className={cn(
-                    studioMotion.in,
-                    studioMotion.card,
-                    "flex flex-col gap-3 rounded-2xl border border-border bg-card p-5",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <StudioIconTile icon={ch.icon} tone={ch.tone} size="lg" />
-                      <div>
-                        <h3 className="text-[15px] font-semibold text-foreground">
-                          {item.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          {item.count.toLocaleString()} message{item.count !== 1 ? "s" : ""} sent
-                        </p>
-                      </div>
-                    </div>
-                    {item.configured === true && (
-                      <Badge variant="success">Connected</Badge>
-                    )}
-                    {item.configured === false && (
-                      <Badge variant="orange">Needs setup</Badge>
-                    )}
-                    {item.configured === null && (
-                      <Badge variant="outline">Settings managed</Badge>
-                    )}
-                  </div>
-                  <p className="text-[13px] leading-5 text-muted-foreground">
-                    {item.desc}
-                  </p>
-                  <div className="mt-auto pt-1">
-                    <Button size="sm" variant="outline" asChild>
-                      <Link href={item.href}>
-                        Configure in Settings
-                        <ArrowRight className="size-3.5" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </TabsContent>
       </Tabs>
 
       <ComposeMessageModal
@@ -1511,6 +2319,49 @@ export default function CommunicationsPage() {
         onSaved={(msg) => {
           flash("success", msg);
           Promise.all([loadTemplates(), loadMeta()]);
+        }}
+      />
+
+      <ConvertToLeadModal
+        open={convertModalOpen}
+        onOpenChange={setConvertModalOpen}
+        conversation={selectedConv}
+        token={token}
+        users={users}
+        courses={courses}
+        onConverted={(data) => {
+          if (data?.conversation) setSelectedConv(data.conversation);
+          flash(
+            "success",
+            `Converted to Lead${data?.deal ? " & created pipeline deal" : ""}!`,
+          );
+          Promise.all([loadInbox(), loadMeta()]);
+        }}
+      />
+
+      <LinkContactModal
+        open={linkModalOpen}
+        onOpenChange={setLinkModalOpen}
+        conversation={selectedConv}
+        token={token}
+        leads={leads}
+        students={students}
+        onLinked={(updated) => {
+          if (updated) setSelectedConv(updated);
+          flash("success", "Contact link updated.");
+          Promise.all([loadInbox(), loadMeta()]);
+        }}
+      />
+
+      <BlockContactModal
+        open={blockModalOpen}
+        onOpenChange={setBlockModalOpen}
+        conversation={selectedConv}
+        token={token}
+        onUpdated={(updated) => {
+          if (updated) setSelectedConv(updated);
+          flash("success", "Contact blocked & moved to Blocked / Spam.");
+          Promise.all([loadInbox(), loadMeta()]);
         }}
       />
     </div>

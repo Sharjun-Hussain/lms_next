@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Ban,
   Banknote,
-  CheckCircle2,
   CreditCard,
   Download,
   FilePlus2,
@@ -16,11 +15,11 @@ import {
   Search,
   Trash2,
   Wallet,
-  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   StudioHeroBanner,
   StudioIconTile,
@@ -98,7 +97,6 @@ export default function FeesPage() {
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState(null);
 
   // Filters
   const [invSearch, setInvSearch] = useState("");
@@ -114,8 +112,9 @@ export default function FeesPage() {
   const [newPlanOpen, setNewPlanOpen] = useState(false);
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -317,21 +316,6 @@ export default function FeesPage() {
         <StudioKpiCard index={3} label="Outstanding" value={fmtMoney(metrics.outstanding)} sub="Pending balance" icon={Banknote} tone="orange" />
         <StudioKpiCard index={4} label="Overdue Invoices" value={String(metrics.overdue)} sub="Past due date" icon={AlertTriangle} tone={metrics.overdue > 0 ? "red" : "slate"} />
       </div>
-
-      {notice && (
-        <div
-          className={cn(
-            studioMotion.in,
-            "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
-          )}
-        >
-          {notice.type === "error" ? <XCircle className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0" />}
-          {notice.text}
-        </div>
-      )}
 
       <Tabs value={tab} onValueChange={setTab} className="gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

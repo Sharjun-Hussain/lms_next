@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useId, useState } from "react";
+import { toast } from "sonner";
 import {
   StudioIconTile,
   studioMotion,
@@ -67,7 +68,6 @@ export function MoodleIntegrationCard() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [reconciling, setReconciling] = useState(false);
-  const [notice, setNotice] = useState(null);
 
   const authHeaders = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
@@ -107,10 +107,7 @@ export function MoodleIntegrationCard() {
         });
       }
     } catch (err) {
-      setNotice({
-        type: "error",
-        text: err.response?.data?.message || "Could not load Moodle status.",
-      });
+      toast.error(err.response?.data?.message || "Could not load Moodle status.");
     } finally {
       setLoading(false);
     }
@@ -131,7 +128,6 @@ export function MoodleIntegrationCard() {
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setNotice(null);
     try {
       await upsertKey("moodle.base_url", form.base_url.trim(), false);
       await upsertKey("moodle.ws_token", form.ws_token.trim() || MASK, true);
@@ -148,16 +144,10 @@ export function MoodleIntegrationCard() {
         parseInt(form.teacher_role_id, 10) || 3,
         false,
       );
-      setNotice({
-        type: "success",
-        text: "Moodle settings saved securely (secrets encrypted with AES-256-GCM).",
-      });
+      toast.success("Moodle settings saved securely (secrets encrypted with AES-256-GCM).");
       await loadAll();
     } catch (err) {
-      setNotice({
-        type: "error",
-        text: err.response?.data?.message || "Could not save Moodle settings.",
-      });
+      toast.error(err.response?.data?.message || "Could not save Moodle settings.");
     } finally {
       setSaving(false);
     }
@@ -165,20 +155,13 @@ export function MoodleIntegrationCard() {
 
   const handleTestConnection = async () => {
     setTesting(true);
-    setNotice(null);
     try {
       const res = await api.post("/moodle/test-connection", {}, authHeaders());
       const info = res.data?.data || {};
-      setNotice({
-        type: "success",
-        text: `Connected to ${info.sitename || info.siteurl} (Moodle ${info.release || info.version || ""}, ${info.functions_count || 0} functions enabled).`,
-      });
+      toast.success(`Connected to ${info.sitename || info.siteurl} (Moodle ${info.release || info.version || ""}, ${info.functions_count || 0} functions enabled).`);
       await loadAll();
     } catch (err) {
-      setNotice({
-        type: "error",
-        text: err.response?.data?.message || "Moodle connection failed.",
-      });
+      toast.error(err.response?.data?.message || "Moodle connection failed.");
       await loadAll();
     } finally {
       setTesting(false);
@@ -187,20 +170,13 @@ export function MoodleIntegrationCard() {
 
   const handleReconcile = async () => {
     setReconciling(true);
-    setNotice(null);
     try {
       const res = await api.post("/moodle/reconcile", {}, authHeaders());
       const data = res.data?.data || {};
-      setNotice({
-        type: "success",
-        text: `Reconcile complete — ${data.courses_seen ?? 0} Moodle course(s) discovered.`,
-      });
+      toast.success(`Reconcile complete — ${data.courses_seen ?? 0} Moodle course(s) discovered.`);
       await loadAll();
     } catch (err) {
-      setNotice({
-        type: "error",
-        text: err.response?.data?.message || "Reconcile failed.",
-      });
+      toast.error(err.response?.data?.message || "Reconcile failed.");
       await loadAll();
     } finally {
       setReconciling(false);
@@ -259,23 +235,6 @@ export function MoodleIntegrationCard() {
             )}
           </div>
         </div>
-
-        {notice && (
-          <div
-            className={`rounded-xl border px-3 py-2 text-sm flex items-center gap-2 ${
-              notice.type === "success"
-                ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300"
-                : "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300"
-            }`}
-          >
-            {notice.type === "success" ? (
-              <CheckCircle2 className="size-4 shrink-0" />
-            ) : (
-              <XCircle className="size-4 shrink-0" />
-            )}
-            <span>{notice.text}</span>
-          </div>
-        )}
 
         {status && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

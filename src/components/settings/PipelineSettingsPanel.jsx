@@ -4,15 +4,14 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  CheckCircle2,
   KanbanSquare,
   Loader2,
   Plus,
   Star,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +43,6 @@ export function PipelineSettingsPanel({ token }) {
   selectedIdRef.current = selectedId;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState(null);
 
   const [newPipeName, setNewPipeName] = useState("");
   const [editPipeName, setEditPipeName] = useState("");
@@ -54,8 +52,9 @@ export function PipelineSettingsPanel({ token }) {
   const [newStageType, setNewStageType] = useState("open");
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 3500);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   }, []);
 
   const loadPipelines = useCallback(async (keepId = null) => {
@@ -250,20 +249,6 @@ export function PipelineSettingsPanel({ token }) {
             </Button>
           </form>
         </div>
-
-        {notice && (
-          <div
-            className={cn(
-              "mb-4 flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px]",
-              notice.type === "success"
-                ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                : "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300",
-            )}
-          >
-            {notice.type === "success" ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
-            <span>{notice.text}</span>
-          </div>
-        )}
 
         {loading ? (
           <div className="flex justify-center py-10">

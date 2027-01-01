@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CheckCircle2,
   Download,
   Loader2,
   Mail,
@@ -14,10 +13,10 @@ import {
   UserCheck,
   Users,
   UserX,
-  XCircle,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   StudioHeroBanner,
   StudioKpiCard,
@@ -102,7 +101,6 @@ export default function UsersPage() {
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState(null);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -118,8 +116,9 @@ export default function UsersPage() {
   const [form, setForm] = useState(EMPTY_FORM);
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   }, []);
 
   const fetchUsers = useCallback(
@@ -320,21 +319,6 @@ export default function UsersPage() {
         <StudioKpiCard index={3} label="Inactive" value={String(inactiveCount)} sub="Access disabled" icon={UserX} tone={inactiveCount > 0 ? "orange" : "slate"} />
         <StudioKpiCard index={4} label="Roles" value={String(roles.length)} sub="Configured access policies" icon={Shield} tone="blue" />
       </div>
-
-      {notice && (
-        <div
-          className={cn(
-            studioMotion.in,
-            "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
-          )}
-        >
-          {notice.type === "error" ? <XCircle className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0" />}
-          {notice.text}
-        </div>
-      )}
 
       <StudioSection
         index={2}

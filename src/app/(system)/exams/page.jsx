@@ -5,7 +5,6 @@ import {
   Award,
   CalendarDays,
   Check,
-  CheckCircle2,
   ClipboardCheck,
   Loader2,
   Pencil,
@@ -15,16 +14,15 @@ import {
   Search,
   Send,
   X,
-  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   StudioHeroBanner,
   StudioKpiCard,
   StudioSection,
-  studioMotion,
 } from "@/components/design/StudioPrimitives";
 import { ExamFormModal } from "@/components/exams/ExamFormModal";
 import { AccessDenied } from "@/components/general/access-denied";
@@ -84,7 +82,6 @@ export default function ExamsPage() {
   const [reEvals, setReEvals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
   // Filters
@@ -100,8 +97,9 @@ export default function ExamsPage() {
   const [examModal, setExamModal] = useState({ open: false, item: null });
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -257,21 +255,6 @@ export default function ExamsPage() {
         <StudioKpiCard index={3} label="Results Published" value={String(resultsPublishedCount)} sub="Grades visible in portal" icon={Award} tone="emerald" />
         <StudioKpiCard index={4} label="Pending Re-evals" value={String(pendingReEvals)} sub={`${reEvals.length} total requests`} icon={ClipboardCheck} tone={pendingReEvals > 0 ? "orange" : "slate"} />
       </div>
-
-      {notice && (
-        <div
-          className={cn(
-            studioMotion.in,
-            "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
-          )}
-        >
-          {notice.type === "error" ? <XCircle className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0" />}
-          {notice.text}
-        </div>
-      )}
 
       <Tabs value={tab} onValueChange={setTab} className="gap-4">
         <TabsList>

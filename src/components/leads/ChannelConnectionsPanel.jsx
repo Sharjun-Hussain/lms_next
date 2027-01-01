@@ -4,17 +4,18 @@ import {
   Activity,
   Bot,
   Check,
-  CheckCircle2,
   Copy,
   Loader2,
   MessageCircle,
+  PhoneCall,
+  PhoneOff,
   RefreshCw,
   Save,
   Share2,
   Sparkles,
-  XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import {
   StudioIconTile,
@@ -87,7 +88,11 @@ export function ChannelConnectionsPanel({ token }) {
   const [loading, setLoading] = useState(false);
   const [savingKey, setSavingKey] = useState("");
   const [testingKey, setTestingKey] = useState("");
-  const [notice, setNotice] = useState(null);
+  const showToast = useCallback((type, text) => {
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
+  }, []);
 
   const [metaForm, setMetaForm] = useState({
     page_id: "",
@@ -106,7 +111,12 @@ export function ChannelConnectionsPanel({ token }) {
     access_token: "",
     verify_token: "",
     app_secret: "",
+    auto_create_leads: false,
+    record_calls_default: false,
   });
+  const [waCaps, setWaCaps] = useState(null);
+  const [checkingCaps, setCheckingCaps] = useState(false);
+  const [savingCalling, setSavingCalling] = useState(false);
 
   const [tgForm, setTgForm] = useState({
     bot_token: "",
@@ -154,7 +164,10 @@ export function ChannelConnectionsPanel({ token }) {
           access_token: w["whatsapp.access_token"] || "",
           verify_token: w["whatsapp.verify_token"] || "",
           app_secret: w["whatsapp.app_secret"] || "",
+          auto_create_leads: w["whatsapp.auto_create_leads"] === true || w["whatsapp.auto_create_leads"] === "true",
+          record_calls_default: w["whatsapp.record_calls_default"] === true || w["whatsapp.record_calls_default"] === "true",
         });
+        setWaCaps(w["whatsapp.calling_capabilities"] || res[0].data?.data?.whatsapp?.calling || null);
 
         const t = res[4]?.data?.data || {};
         setTgForm({
@@ -183,7 +196,6 @@ export function ChannelConnectionsPanel({ token }) {
   const saveMeta = async (e) => {
     e.preventDefault();
     setSavingKey("meta");
-    setNotice(null);
     try {
       await Promise.all([
         upsert("meta.page_id", metaForm.page_id.trim(), "meta", false),
@@ -196,10 +208,10 @@ export function ChannelConnectionsPanel({ token }) {
         upsert("meta.pixel_test_event_code", metaForm.pixel_test_event_code.trim(), "meta", false),
         upsert("meta.capi_enabled", metaForm.capi_enabled, "meta", false),
       ]);
-      setNotice({ type: "success", text: "Meta Lead Ads & Pixel settings saved (secrets encrypted)." });
+      showToast("success", "Meta Lead Ads & Pixel settings saved (secrets encrypted).");
       await loadAll();
     } catch (err) {
-      setNotice({ type: "error", text: err.response?.data?.message || "Failed saving Meta settings." });
+      showToast("error", err.response?.data?.message || "Failed saving Meta settings.");
     } finally {
       setSavingKey("");
     }
@@ -208,27 +220,59 @@ export function ChannelConnectionsPanel({ token }) {
   const saveWhatsApp = async (e) => {
     e.preventDefault();
     setSavingKey("whatsapp");
-    setNotice(null);
     try {
       await Promise.all([
         upsert("whatsapp.phone_number_id", waForm.phone_number_id.trim(), "whatsapp", false),
         upsert("whatsapp.access_token", waForm.access_token.trim() || MASK, "whatsapp", true),
         upsert("whatsapp.verify_token", waForm.verify_token.trim() || MASK, "whatsapp", true),
         upsert("whatsapp.app_secret", waForm.app_secret.trim() || MASK, "whatsapp", true),
+        upsert("whatsapp.auto_create_leads", Boolean(waForm.auto_create_leads), "whatsapp", false),
+        upsert("whatsapp.record_calls_default", Boolean(waForm.record_calls_default), "whatsapp", false),
       ]);
-      setNotice({ type: "success", text: "WhatsApp Cloud API settings saved." });
+      showToast("success", "WhatsApp Cloud API & inbox preferences saved.");
       await loadAll();
     } catch (err) {
-      setNotice({ type: "error", text: err.response?.data?.message || "Failed saving WhatsApp settings." });
+      showToast("error", err.response?.data?.message || "Failed saving WhatsApp settings.");
     } finally {
       setSavingKey("");
+    }
+  };
+
+  const refreshCallingCaps = async () => {
+    setCheckingCaps(true);
+    try {
+      const res = await api.get("/communications/whatsapp/capabilities?refresh=true", auth());
+      const caps = res.data?.data || null;
+      setWaCaps(caps);
+      showToast(
+        caps?.enabled ? "success" : "error",
+        caps?.enabled
+          ? "WhatsApp Calling is ENABLED on this Meta number!"
+          : (caps?.reason || "Calling is not enabled on this Meta number."),
+      );
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Could not check Meta calling status.");
+    } finally {
+      setCheckingCaps(false);
+    }
+  };
+
+  const syncCallingSetting = async (patch) => {
+    setSavingCalling(true);
+    try {
+      const res = await api.post("/communications/whatsapp/calling-settings", patch, auth());
+      setWaCaps(res.data?.data || null);
+      showToast("success", "Meta WhatsApp calling settings updated.");
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Failed updating Meta calling settings.");
+    } finally {
+      setSavingCalling(false);
     }
   };
 
   const saveTelegram = async (e) => {
     e.preventDefault();
     setSavingKey("telegram");
-    setNotice(null);
     try {
       await Promise.all([
         upsert("telegram.bot_token", tgForm.bot_token.trim() || MASK, "telegram", true),
@@ -236,10 +280,10 @@ export function ChannelConnectionsPanel({ token }) {
         upsert("telegram.default_chat_id", tgForm.default_chat_id.trim(), "telegram", false),
         upsert("telegram.allowed_chat_ids", tgForm.allowed_chat_ids.trim(), "telegram", false),
       ]);
-      setNotice({ type: "success", text: "Telegram bot settings saved." });
+      showToast("success", "Telegram bot settings saved.");
       await loadAll();
     } catch (err) {
-      setNotice({ type: "error", text: err.response?.data?.message || "Failed saving Telegram settings." });
+      showToast("error", err.response?.data?.message || "Failed saving Telegram settings.");
     } finally {
       setSavingKey("");
     }
@@ -247,13 +291,12 @@ export function ChannelConnectionsPanel({ token }) {
 
   const runTest = async (key, endpoint, successText) => {
     setTestingKey(key);
-    setNotice(null);
     try {
       const res = await api.post(endpoint, {}, auth());
       const detail = res.data?.data?.name || res.data?.data?.verified_name || res.data?.data?.username || res.data?.data?.fbtrace_id || "";
-      setNotice({ type: "success", text: `${successText}${detail ? ` (${detail})` : ""}` });
+      showToast("success", `${successText}${detail ? ` (${detail})` : ""}`);
     } catch (err) {
-      setNotice({ type: "error", text: err.response?.data?.message || `${key} test failed.` });
+      showToast("error", err.response?.data?.message || `${key} test failed.`);
     } finally {
       setTestingKey("");
     }
@@ -261,24 +304,6 @@ export function ChannelConnectionsPanel({ token }) {
 
   return (
     <div className="flex flex-col gap-5">
-      {notice && (
-        <div
-          className={cn(
-            "animate-page-enter flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "success"
-              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300",
-          )}
-        >
-          {notice.type === "success" ? (
-            <CheckCircle2 className="size-4 shrink-0" />
-          ) : (
-            <XCircle className="size-4 shrink-0" />
-          )}
-          <span>{notice.text}</span>
-        </div>
-      )}
-
       {/* Status overview strip */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {[
@@ -451,7 +476,7 @@ export function ChannelConnectionsPanel({ token }) {
         <StudioSection
           index={3}
           title="WhatsApp Business Cloud API"
-          description="Inbound threads auto-create leads; outbound sends route through templates."
+          description="Control inbound auto-lead creation, team inbox routing, and Meta calling capabilities."
           icon={MessageCircle}
           tone="emerald"
         >
@@ -495,6 +520,107 @@ export function ChannelConnectionsPanel({ token }) {
                     />
                   </StudioField>
                 </div>
+
+                {/* Inbox behavior toggles */}
+                <div className="rounded-xl border border-border bg-muted/25 p-3.5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-semibold text-foreground">
+                        Auto-create leads from inbound WhatsApp
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Off by default so spam stays in Inbox. Staff can click &ldquo;Convert to Lead&rdquo; manually.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={waForm.auto_create_leads}
+                      onCheckedChange={(checked) => setWaForm((p) => ({ ...p, auto_create_leads: checked }))}
+                    />
+                  </div>
+                </div>
+
+                {/* Meta Calling API capability card */}
+                <div
+                  className={cn(
+                    "rounded-xl border p-3.5 flex flex-col gap-3",
+                    waCaps?.enabled
+                      ? "border-emerald-500/30 bg-emerald-500/[0.05]"
+                      : "border-border bg-muted/20",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {waCaps?.enabled ? (
+                        <PhoneCall className="size-4 text-emerald-600" />
+                      ) : (
+                        <PhoneOff className="size-4 text-muted-foreground" />
+                      )}
+                      <span className="text-[12.5px] font-semibold text-foreground">
+                        WhatsApp Calling &amp; Recording
+                      </span>
+                      <Badge variant={waCaps?.enabled ? "success" : "slate"} className="text-[10px]">
+                        {waCaps?.enabled ? "Enabled in Meta" : waCaps?.status || "Disabled"}
+                      </Badge>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={checkingCaps}
+                      onClick={refreshCallingCaps}
+                    >
+                      <RefreshCw className={cn("size-3.5", checkingCaps && "animate-spin")} />
+                      Check Meta status
+                    </Button>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    {waCaps?.reason || "Click 'Check Meta status' to verify whether Meta Calling API is enabled for this phone number."}
+                  </p>
+                  <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-2.5">
+                    <div className="min-w-0">
+                      <div className={cn("text-[12px] font-medium", !waCaps?.enabled && "text-muted-foreground")}>
+                        Record WhatsApp calls by default
+                      </div>
+                      <p className="text-[10.5px] text-muted-foreground">
+                        {waCaps?.enabled
+                          ? "Downloads audio via webhook after call ends and plays it inside chat."
+                          : "Automatically disabled because Calling API is not enabled in Meta for this number."}
+                      </p>
+                    </div>
+                    <Switch
+                      disabled={!waCaps?.enabled}
+                      checked={Boolean(waCaps?.enabled && waForm.record_calls_default)}
+                      onCheckedChange={(checked) => setWaForm((p) => ({ ...p, record_calls_default: checked }))}
+                    />
+                  </div>
+                  {waCaps?.enabled && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={savingCalling}
+                        onClick={() => syncCallingSetting({
+                          callback_permission_status: waCaps.callback_permission_status === "ENABLED" ? "DISABLED" : "ENABLED",
+                        })}
+                      >
+                        Callback Permission: {waCaps.callback_permission_status || "DISABLED"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={savingCalling}
+                        onClick={() => syncCallingSetting({
+                          call_icon_visibility: waCaps.call_icon_visibility === "DEFAULT" ? "DISABLE_ALL" : "DEFAULT",
+                        })}
+                      >
+                        Call Icon: {waCaps.call_icon_visibility || "DEFAULT"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" size="sm" disabled={savingKey === "whatsapp"}>
                     {savingKey === "whatsapp" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}

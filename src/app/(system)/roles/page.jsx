@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CheckCircle2,
   KeyRound,
   Loader2,
   Lock,
@@ -11,10 +10,10 @@ import {
   Search,
   Shield,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   StudioHeroBanner,
   StudioKpiCard,
@@ -75,7 +74,6 @@ export default function RolesPage() {
   const [permissions, setPermissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState(null);
   const [search, setSearch] = useState("");
   const [permSearch, setPermSearch] = useState("");
 
@@ -87,8 +85,9 @@ export default function RolesPage() {
   const [deletingId, setDeletingId] = useState(null);
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   }, []);
 
   const fetchAll = useCallback(async () => {
@@ -258,21 +257,6 @@ export default function RolesPage() {
         <StudioKpiCard index={2} label="Permission Keys" value={String(permissions.length)} sub="Granular module:action rules" icon={KeyRound} tone="blue" />
         <StudioKpiCard index={3} label="Protected Roles" value={String(roles.filter((r) => r.name === "Super Admin").length)} sub="Locked system safeguards" icon={Lock} tone="emerald" />
       </div>
-
-      {notice && (
-        <div
-          className={cn(
-            studioMotion.in,
-            "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
-          )}
-        >
-          {notice.type === "error" ? <XCircle className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0" />}
-          {notice.text}
-        </div>
-      )}
 
       <StudioSection index={2} title="Access Roles" icon={Shield} tone="violet" noPadding>
         <div className="border-b border-border bg-muted/20 px-5 py-3">

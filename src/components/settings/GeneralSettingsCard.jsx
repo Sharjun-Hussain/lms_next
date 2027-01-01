@@ -2,16 +2,15 @@
 
 import {
   Building2,
-  CheckCircle2,
   Globe,
   Loader2,
   Mail,
   MapPin,
   Phone,
   Save,
-  XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import { StudioSection } from "@/components/design/StudioPrimitives";
 import { Button } from "@/components/ui/button";
@@ -42,7 +41,6 @@ export function GeneralSettingsCard({ token }) {
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
     if (!token || !canView) return;
@@ -60,10 +58,7 @@ export function GeneralSettingsCard({ token }) {
         address: m["general.address"] || "",
       });
     } catch (err) {
-      setNotice({
-        type: "error",
-        text: err.response?.data?.message || "Could not fetch general settings.",
-      });
+      toast.error(err.response?.data?.message || "Could not fetch general settings.");
     } finally {
       setLoading(false);
     }
@@ -79,7 +74,6 @@ export function GeneralSettingsCard({ token }) {
   const save = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setNotice(null);
     try {
       await Promise.all([
         upsert("general.institute_name", form.institute_name.trim()),
@@ -90,12 +84,9 @@ export function GeneralSettingsCard({ token }) {
         upsert("general.timezone", form.timezone.trim() || "Asia/Colombo"),
         upsert("general.address", form.address.trim()),
       ]);
-      setNotice({ type: "success", text: "Institute settings saved." });
+      toast.success("Institute settings saved.");
     } catch (err) {
-      setNotice({
-        type: "error",
-        text: err.response?.data?.message || "Could not save settings.",
-      });
+      toast.error(err.response?.data?.message || "Could not save settings.");
     } finally {
       setSaving(false);
     }
@@ -119,18 +110,6 @@ export function GeneralSettingsCard({ token }) {
       icon={Building2}
       tone="violet"
     >
-      {notice && (
-        <div
-          className={`mb-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[13px] ${
-            notice.type === "success"
-              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300"
-          }`}
-        >
-          {notice.type === "success" ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
-          <span>{notice.text}</span>
-        </div>
-      )}
 
       {loading ? (
         <div className="flex justify-center py-8">

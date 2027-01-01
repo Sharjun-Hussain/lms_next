@@ -5,23 +5,31 @@ import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  ExternalLink,
+  FileText,
   GraduationCap,
+  History,
+  Inbox,
   KanbanSquare,
   LayoutDashboard,
   Menu,
+  MessageCircle,
   MessageSquare,
+  PhoneCall,
   Receipt,
   Settings,
+  Share2,
   Shield,
+  Smartphone,
   Store,
   UserCog,
   UserPlus,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import css from "@/components/navigation/sidebar.module.css";
 import {
   AccountFace,
@@ -33,7 +41,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
@@ -54,7 +61,9 @@ const groupName = (name) =>
     : name;
 
 export function CustomSidebar() {
+  const asideId = useId();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { data: session } = useSession();
   const { hasPermission, hasAnyPermission } = usePermission();
@@ -95,9 +104,99 @@ export function CustomSidebar() {
       },
       {
         title: "Inbox",
-        url: "/communications",
+        url: "/communications/overview",
         icon: MessageSquare,
-        requiredPermission: "communications:view",
+        requiredPermission: [
+          "communications:view",
+          "communications:overview",
+          "communications:whatsapp",
+          "communications:telegram",
+          "communications:email",
+          "communications:meta",
+          "communications:sms",
+          "communications:calls",
+        ],
+        items: [
+          {
+            title: "Overview",
+            url: "/communications/overview",
+            icon: BarChart3,
+            group: "ANALYTICS",
+            requiredPermission: "communications:overview",
+          },
+          {
+            title: "All Channels",
+            url: "/communications?channel=all",
+            icon: Inbox,
+            group: "CHANNELS",
+            requiredPermission: "communications:view",
+          },
+          {
+            title: "WhatsApp",
+            url: "/communications?channel=whatsapp",
+            icon: MessageCircle,
+            group: "CHANNELS",
+            requiredPermission: "communications:whatsapp",
+          },
+          // Temporarily hidden — re-enable when Telegram / Email inbox setup is ready
+          // {
+          //   title: "Telegram",
+          //   url: "/communications?channel=telegram",
+          //   icon: Send,
+          //   group: "CHANNELS",
+          //   requiredPermission: "communications:telegram",
+          // },
+          // {
+          //   title: "Email",
+          //   url: "/communications?channel=email",
+          //   icon: Mail,
+          //   group: "CHANNELS",
+          //   requiredPermission: "communications:email",
+          // },
+          {
+            title: "Meta",
+            url: "/communications?channel=meta",
+            icon: Share2,
+            group: "CHANNELS",
+            requiredPermission: "communications:meta",
+          },
+          {
+            title: "SMS",
+            url: "/communications?channel=sms&tab=outbox",
+            icon: Smartphone,
+            group: "CHANNELS",
+            requiredPermission: "communications:sms",
+          },
+          {
+            title: "Calls & Recordings",
+            url: "/communications?tab=calls",
+            icon: PhoneCall,
+            group: "MANAGEMENT",
+            requiredPermission: "communications:calls",
+          },
+          {
+            title: "Outbox & Logs",
+            url: "/communications?tab=outbox",
+            icon: History,
+            group: "MANAGEMENT",
+            requiredPermission: "communications:outbox",
+          },
+          {
+            title: "Templates",
+            url: "/communications?tab=templates",
+            icon: FileText,
+            group: "MANAGEMENT",
+            requiredPermission: "communications:templates",
+          },
+          {
+            title: "Channel Settings",
+            url: "/settings?tab=channels",
+            icon: Settings,
+            group: "MANAGEMENT",
+            requiredPermission: "settings:integrations",
+            newTab: true,
+          },
+        ],
       },
       {
         title: "Students",
@@ -239,6 +338,30 @@ export function CustomSidebar() {
       .filter(fits)
       .sort((a, b) => b.length - a.length)[0] || "";
 
+  const isSubItemActive = (sub) => {
+    const [subBase, subQuery = ""] = sub.url.split("?");
+    if (pathname !== subBase && !pathname.startsWith(`${subBase}/`)) return false;
+    if (!subQuery) {
+      // Exact base route (e.g. /communications/overview)
+      return pathname === subBase;
+    }
+    const targetParams = new URLSearchParams(subQuery);
+    const currentTab = searchParams?.get("tab") || "";
+    const currentChannel = searchParams?.get("channel") || "";
+    const wantTab = targetParams.get("tab") || "";
+    const wantChannel = targetParams.get("channel") || "";
+    if (wantTab) {
+      if (wantChannel) return currentTab === wantTab && currentChannel === wantChannel;
+      return currentTab === wantTab && !currentChannel;
+    }
+    if (wantChannel) {
+      if (currentTab && currentTab !== "inbox") return false;
+      if (wantChannel === "all") return !currentChannel || currentChannel === "all";
+      return currentChannel === wantChannel;
+    }
+    return subBase === bestMatch;
+  };
+
   return (
     <>
       <button
@@ -276,7 +399,7 @@ export function CustomSidebar() {
         )}
       >
         <aside
-          id="sidebar-main"
+          id={asideId}
           className="flex flex-col items-center py-6 bg-(--sidebar-bg-custom) border-r border-sidebar-border/40 z-50 relative pointer-events-auto shrink-0 transition-all duration-500 ease-in-out w-24"
         >
           <div className="mb-6 flex shrink-0 px-4">
@@ -416,16 +539,14 @@ export function CustomSidebar() {
                       )}
                       {items.map((sub) => {
                         const idx = globalIndex++;
-                        const subUrlBase = sub.url.split("?")[0];
-                        const isActive =
-                          subUrlBase === bestMatch &&
-                          (pathname === subUrlBase ||
-                            pathname.startsWith(`${subUrlBase}/`));
+                        const isActive = isSubItemActive(sub);
 
                         return (
                           <Link
                             key={sub.title}
                             href={sub.url}
+                            target={sub.newTab ? "_blank" : undefined}
+                            rel={sub.newTab ? "noopener noreferrer" : undefined}
                             onClick={() => {
                               if (window.innerWidth < 1024)
                                 setIsPanelOpen(false);
@@ -455,7 +576,10 @@ export function CustomSidebar() {
                                 <sub.icon className="size-4" />
                               </span>
                             )}
-                            <span className="truncate">{sub.title}</span>
+                            <span className="min-w-0 flex-1 truncate">{sub.title}</span>
+                            {sub.newTab && (
+                              <ExternalLink className="mr-1 size-3.5 shrink-0 text-muted-foreground/70 group-hover:text-foreground" />
+                            )}
                           </Link>
                         );
                       })}

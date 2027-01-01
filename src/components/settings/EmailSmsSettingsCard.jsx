@@ -1,14 +1,13 @@
 "use client";
 
 import {
-  CheckCircle2,
   Loader2,
   Mail,
   MessageSquare,
   Save,
-  XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import { StudioSection } from "@/components/design/StudioPrimitives";
 import { Button } from "@/components/ui/button";
@@ -44,7 +43,6 @@ export function EmailSmsSettingsCard({ token }) {
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState("");
-  const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
     if (!token || !canManage) return;
@@ -83,7 +81,6 @@ export function EmailSmsSettingsCard({ token }) {
   const saveSmtp = async (e) => {
     e.preventDefault();
     setSaving("smtp");
-    setNotice(null);
     try {
       await Promise.all([
         upsert("smtp.host", smtp.host.trim(), "smtp", false),
@@ -93,10 +90,10 @@ export function EmailSmsSettingsCard({ token }) {
         upsert("smtp.pass", smtp.pass.trim() || MASK, "smtp", true),
         upsert("smtp.from", smtp.from.trim(), "smtp", false),
       ]);
-      setNotice({ type: "success", text: "SMTP settings saved securely (password encrypted)." });
+      toast.success("SMTP settings saved securely (password encrypted).");
       await load();
     } catch (err) {
-      setNotice({ type: "error", text: err.response?.data?.message || "Could not save SMTP settings." });
+      toast.error(err.response?.data?.message || "Could not save SMTP settings.");
     } finally {
       setSaving("");
     }
@@ -105,16 +102,15 @@ export function EmailSmsSettingsCard({ token }) {
   const saveSms = async (e) => {
     e.preventDefault();
     setSaving("sms");
-    setNotice(null);
     try {
       await Promise.all([
         upsert("sms.api_key", sms.api_key.trim() || MASK, "sms", true),
         upsert("sms.sender_id", sms.sender_id.trim(), "sms", false),
       ]);
-      setNotice({ type: "success", text: "Text.lk SMS settings saved securely." });
+      toast.success("Text.lk SMS settings saved securely.");
       await load();
     } catch (err) {
-      setNotice({ type: "error", text: err.response?.data?.message || "Could not save SMS settings." });
+      toast.error(err.response?.data?.message || "Could not save SMS settings.");
     } finally {
       setSaving("");
     }
@@ -132,18 +128,6 @@ export function EmailSmsSettingsCard({ token }) {
 
   return (
     <div className="flex flex-col gap-5">
-      {notice && (
-        <div
-          className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[13px] ${
-            notice.type === "success"
-              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300"
-          }`}
-        >
-          {notice.type === "success" ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
-          <span>{notice.text}</span>
-        </div>
-      )}
 
       <StudioSection
         index={1}

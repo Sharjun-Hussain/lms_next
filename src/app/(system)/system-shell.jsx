@@ -55,7 +55,9 @@ function ShellContent({ children }) {
   // Standard Dashboard Screens
   return (
     <div className="flex h-screen w-full bg-background text-foreground font-sans selection:bg-[#6a2ff0] selection:text-white transition-colors duration-500 overflow-hidden">
-      <CustomSidebar />
+      <Suspense fallback={null}>
+        <CustomSidebar />
+      </Suspense>
       <div className="flex-1 flex flex-col min-w-0 relative">
         <SystemBreadcrumb />
         <main className="flex-1 overflow-y-auto scroll-smooth thin-scrollbar">

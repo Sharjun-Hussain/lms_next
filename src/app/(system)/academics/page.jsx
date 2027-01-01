@@ -3,7 +3,6 @@
 import {
   BookOpen,
   Calendar,
-  CheckCircle2,
   FolderKanban,
   Layers,
   LayoutGrid,
@@ -16,10 +15,10 @@ import {
   Search,
   Trash2,
   UserPlus,
-  XCircle,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   BatchFormModal,
   BatchSessionsModal,
@@ -101,7 +100,6 @@ export default function AcademicsPage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState(null);
   const [pushingId, setPushingId] = useState(null);
 
   // Filters
@@ -124,8 +122,9 @@ export default function AcademicsPage() {
   });
 
   const flash = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (!text) return;
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -290,21 +289,6 @@ export default function AcademicsPage() {
         <StudioKpiCard index={3} label="Active Batches" value={String(activeBatchCount)} sub={`${batches.length} total batches`} icon={Layers} tone="emerald" />
         <StudioKpiCard index={4} label="Unlinked Courses" value={String(Math.max(0, courses.length - moodleLinkedCount))} sub="Pending Moodle push" icon={Link2} tone="orange" />
       </div>
-
-      {notice && (
-        <div
-          className={cn(
-            studioMotion.in,
-            "flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px]",
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
-          )}
-        >
-          {notice.type === "error" ? <XCircle className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0" />}
-          {notice.text}
-        </div>
-      )}
 
       <Tabs value={tab} onValueChange={setTab} className="gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

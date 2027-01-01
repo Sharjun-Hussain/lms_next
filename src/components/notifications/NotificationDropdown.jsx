@@ -8,6 +8,7 @@ import {
   isYesterday,
 } from "date-fns";
 import {
+  AtSign,
   Banknote,
   Bell,
   BellOff,
@@ -15,21 +16,25 @@ import {
   CalendarDays,
   Check,
   CheckCheck,
+  Flag,
   GraduationCap,
   Info,
   Laptop,
   LifeBuoy,
+  MessageCircle,
   PackageCheck,
   PackageSearch,
+  PhoneCall,
   ShieldAlert,
   ShoppingBag,
   Star,
   Trash2,
+  UserPlus,
   Users,
   WifiOff,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { toast } from "sonner";
 import useSWR from "swr";
@@ -52,6 +57,12 @@ const FIRST = 20;
 const MOST = 50; // the server never sends more than this
 
 const ICONS = {
+  lead: UserPlus,
+  whatsapp_message: MessageCircle,
+  conversation_assigned: MessageCircle,
+  conversation_flagged: Flag,
+  mention: AtSign,
+  whatsapp_call: PhoneCall,
   low_stock: PackageSearch,
   expiry: CalendarClock,
   login_alert: ShieldAlert,
@@ -213,6 +224,7 @@ function Message({ icon: Icon, title, children }) {
 }
 
 export function NotificationDropdown({ session }) {
+  const triggerId = useId();
   const router = useRouter();
   const socketRef = useRef(null);
   const [open, setOpen] = useState(false);
@@ -257,54 +269,41 @@ export function NotificationDropdown({ session }) {
     }))
     .filter((group) => group.notes.length > 0);
 
-  // Real-time WebSocket connection
+  // Real-time WebSocket connection (token-authenticated LMS socket)
   useEffect(() => {
-    if (session?.accessToken && session?.user?.organization_id) {
-      const baseUrl =
-        process.env.NEXT_PUBLIC_API_BASE_URL?.replace("/api/v1", "") ||
-        "http://localhost:5000";
-      const orgId = session.user.organization_id;
-      const userBranches = session.user.branches || [];
-      const isOrgAdmin = !userBranches || userBranches.length === 0;
+    if (!session?.accessToken) return;
+    const baseUrl =
+      process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/api\/v1\/?$/, "") ||
+      "http://localhost:5000";
 
-      if (!socketRef.current) {
-        socketRef.current = io(baseUrl, {
-          transports: ["websocket"],
-          reconnection: true,
-        });
+    const socket = io(baseUrl, {
+      auth: { token: session.accessToken },
+      transports: ["websocket", "polling"],
+      reconnection: true,
+    });
+    socketRef.current = socket;
 
-        socketRef.current.on("connect", () => {
-          if (isOrgAdmin) {
-            socketRef.current.emit("join_org", orgId);
-          } else {
-            userBranches.forEach((branch) => {
-              const branchId = branch.id || branch;
-              socketRef.current.emit("join_branch", { orgId, branchId });
-            });
-          }
-        });
-
-        socketRef.current.on("low_stock_alert", () => {
-          // Silently update inbox without intrusive toasts
-          mutateCount();
-          mutateList();
-        });
-
-        socketRef.current.on("grn_received", () => {
-          // Silently update inbox without intrusive toasts
-          mutateCount();
-          mutateList();
+    socket.on("notification:new", (payload) => {
+      mutateCount();
+      mutateList();
+      if (payload?.title) {
+        toast(payload.title, {
+          description: payload.body || undefined,
+          action: payload.action_url
+            ? {
+                label: payload.action_label || "Open",
+                onClick: () => openLink(payload.action_url, router),
+              }
+            : undefined,
         });
       }
-    }
+    });
 
     return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-        socketRef.current = null;
-      }
+      socket.disconnect();
+      socketRef.current = null;
     };
-  }, [session, mutateCount, mutateList]);
+  }, [session?.accessToken, mutateCount, mutateList, router]);
 
   const auth = { headers: { Authorization: `Bearer ${token}` } };
   const refresh = () => {
@@ -374,7 +373,7 @@ export function NotificationDropdown({ session }) {
     <Popover open={open} onOpenChange={change}>
       <PopoverTrigger asChild>
         <Button
-          id="dashboard-notifications"
+          id={triggerId}
           aria-label={
             unreadCount > 0
               ? `Notifications, ${unreadCount} new`
