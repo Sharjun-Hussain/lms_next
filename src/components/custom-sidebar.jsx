@@ -26,6 +26,7 @@ import {
   UserCog,
   UserPlus,
   X,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -204,6 +205,12 @@ export function CustomSidebar() {
             newTab: true,
           },
         ],
+      },
+      {
+        title: "Automations",
+        url: "/automations",
+        icon: Zap,
+        requiredPermission: "automations:view",
       },
       {
         title: "Students",
