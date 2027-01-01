@@ -199,7 +199,6 @@ export default function CommunicationsPage() {
   );
 
   const [tab, setTab] = useState("inbox");
-  const [refreshing, setRefreshing] = useState(false);
 
   // Summary & channel status
   const [stats, setStats] = useState(null);
@@ -421,17 +420,6 @@ export default function CommunicationsPage() {
   useEffect(() => {
     loadTemplates();
   }, [loadTemplates]);
-
-  const handleRefreshAll = async () => {
-    setRefreshing(true);
-    await Promise.all([
-      loadMeta(),
-      loadInbox(),
-      tab === "outbox" ? loadOutbox() : Promise.resolve(),
-      loadTemplates(),
-    ]);
-    setRefreshing(false);
-  };
 
   const openConversation = useCallback(async (conv) => {
     const hadUnread = Number(conv?.unread_count || 0) > 0;
@@ -1046,6 +1034,8 @@ export default function CommunicationsPage() {
 
   const activeChannelMeta =
     convChannel && convChannel !== "all" ? CHANNEL_STYLE[convChannel] : null;
+  const isWaScreen = urlChannel === "whatsapp";
+  const isWaThread = isWaScreen || selectedConv?.channel === "whatsapp";
   const waReady = Boolean(channelStatus?.whatsapp?.configured);
   // Temporarily hidden: const tgReady = Boolean(channelStatus?.telegram?.configured);
 
@@ -1126,7 +1116,7 @@ export default function CommunicationsPage() {
           {stats && (
             <div className="hidden items-center gap-x-2.5 border-l border-border/80 pl-2.5 text-[11.5px] text-muted-foreground tabular-nums xl:flex">
               <span className="inline-flex items-center gap-1">
-                <Send className="size-3 text-[#6a2ff0]" />
+                <Send className={cn("size-3", isWaScreen ? "text-[#00a884]" : "text-[#6a2ff0]")} />
                 <strong className="font-semibold text-foreground">
                   {stats.total_messages.toLocaleString()}
                 </strong>
@@ -1169,17 +1159,6 @@ export default function CommunicationsPage() {
               </Link>
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={handleRefreshAll}
-            disabled={refreshing}
-            title="Refresh inbox"
-            aria-label="Refresh inbox"
-            className="h-8 w-8 p-0"
-          >
-            <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
-          </Button>
           {canCreate && (
             <Button
               size="sm"
@@ -1191,7 +1170,12 @@ export default function CommunicationsPage() {
                 setComposeDefaults({ channel: defaultCh, templateKey: "none" });
                 setComposeOpen(true);
               }}
-              className="h-8 bg-[#6a2ff0] px-3 text-xs text-white hover:bg-[#5a22db]"
+              className={cn(
+                "h-8 px-3 text-xs text-white",
+                isWaScreen
+                  ? "bg-[#00a884] hover:bg-[#008f72]"
+                  : "bg-[#6a2ff0] hover:bg-[#5a22db]",
+              )}
             >
               <Send className="size-3.5" />
               {isChannelScoped && urlChannel !== "meta"
@@ -1274,8 +1258,12 @@ export default function CommunicationsPage() {
                     className={cn(
                       "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
                       active
-                        ? "border-[#6a2ff0] bg-[#6a2ff0] text-white shadow-xs"
-                        : "border-border bg-card text-muted-foreground hover:border-[#6a2ff0]/40 hover:text-foreground",
+                        ? isWaScreen
+                          ? "border-[#00a884] bg-[#00a884] text-white shadow-xs"
+                          : "border-[#6a2ff0] bg-[#6a2ff0] text-white shadow-xs"
+                        : isWaScreen
+                          ? "border-border bg-card text-muted-foreground hover:border-[#00a884]/50 hover:text-foreground"
+                          : "border-border bg-card text-muted-foreground hover:border-[#6a2ff0]/40 hover:text-foreground",
                     )}
                   >
                     {v.key === "flagged" && <Flag className="size-3" />}
@@ -1406,7 +1394,9 @@ export default function CommunicationsPage() {
                           className={cn(
                             "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-150 cursor-pointer",
                             active
-                              ? "border-[#6a2ff0] bg-[#6a2ff0]/10 shadow-xs dark:border-[#a47bff]/70 dark:bg-[#a47bff]/14"
+                              ? isWaScreen || conv.channel === "whatsapp"
+                                ? "border-[#00a884]/70 bg-[#00a884]/10 shadow-xs dark:border-[#00a884]/60 dark:bg-[#2a3942]"
+                                : "border-[#6a2ff0] bg-[#6a2ff0]/10 shadow-xs dark:border-[#a47bff]/70 dark:bg-[#a47bff]/14"
                               : "border-transparent hover:border-border hover:bg-muted/60",
                             conv.is_blocked && "opacity-75",
                           )}
@@ -1488,7 +1478,14 @@ export default function CommunicationsPage() {
                                     </Badge>
                                   )}
                                   {conv.assignee?.name && (
-                                    <span className="truncate text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff] animate-in fade-in duration-200">
+                                    <span
+                                      className={cn(
+                                        "truncate text-[10px] font-medium animate-in fade-in duration-200",
+                                        isWaScreen || conv.channel === "whatsapp"
+                                          ? "text-[#00a884] dark:text-[#25d366]"
+                                          : "text-[#6a2ff0] dark:text-[#c3a6ff]",
+                                      )}
+                                    >
                                       @{conv.assignee.name.split(" ")[0]}
                                     </span>
                                   )}
@@ -1802,7 +1799,12 @@ export default function CommunicationsPage() {
                     )}
 
                     {/* Thread Stream */}
-                    <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-muted/20 p-4">
+                    <div
+                      className={cn(
+                        "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-4",
+                        isWaThread ? studioMotion.waWallpaper : "bg-muted/20",
+                      )}
+                    >
                       {loadingThread ? (
                         <div className="m-auto">
                           <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -1930,8 +1932,12 @@ export default function CommunicationsPage() {
                                 studioMotion.msgBubble,
                                 "group relative max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 shadow-xs transition-shadow",
                                 isOut
-                                  ? "self-end rounded-br-sm bg-[#6a2ff0] text-white"
-                                  : "self-start rounded-bl-sm border border-border bg-card text-foreground",
+                                  ? isWaThread
+                                    ? "self-end rounded-tr-sm bg-[#d9fdd3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef]"
+                                    : "self-end rounded-br-sm bg-[#6a2ff0] text-white"
+                                  : isWaThread
+                                    ? "self-start rounded-tl-sm border border-black/5 bg-white text-[#111b21] dark:border-white/5 dark:bg-[#202c33] dark:text-[#e9edef]"
+                                    : "self-start rounded-bl-sm border border-border bg-card text-foreground",
                                 msg.is_flagged && "ring-2 ring-amber-400",
                                 highlightedMsgId === msg.id && "ring-2 ring-emerald-400 ring-offset-2 ring-offset-background",
                               )}
@@ -1948,14 +1954,22 @@ export default function CommunicationsPage() {
                                   className={cn(
                                     "mb-1.5 flex w-full items-stretch overflow-hidden rounded-lg text-left text-[11px] transition-colors cursor-pointer",
                                     isOut
-                                      ? "bg-white/15 text-white hover:bg-white/25"
-                                      : "bg-muted/70 text-foreground hover:bg-muted",
+                                      ? isWaThread
+                                        ? "bg-black/8 text-[#111b21] hover:bg-black/12 dark:bg-black/25 dark:text-[#e9edef] dark:hover:bg-black/35"
+                                        : "bg-white/15 text-white hover:bg-white/25"
+                                      : isWaThread
+                                        ? "bg-black/5 text-[#111b21] hover:bg-black/10 dark:bg-black/20 dark:text-[#e9edef] dark:hover:bg-black/30"
+                                        : "bg-muted/70 text-foreground hover:bg-muted",
                                   )}
                                 >
                                   <span
                                     className={cn(
                                       "w-[3px] shrink-0",
-                                      isOut ? "bg-white/80" : "bg-emerald-500",
+                                      isWaThread
+                                        ? "bg-[#00a884]"
+                                        : isOut
+                                          ? "bg-white/80"
+                                          : "bg-emerald-500",
                                     )}
                                   />
                                   <span className="min-w-0 flex-1 px-2.5 py-1.5">
@@ -1981,15 +1995,19 @@ export default function CommunicationsPage() {
                                 className={cn(
                                   "mt-1 flex items-center gap-1.5 text-[10px] tabular-nums",
                                   isOut
-                                    ? "justify-end text-white/75"
-                                    : "text-muted-foreground",
+                                    ? isWaThread
+                                      ? "justify-end text-[#667781] dark:text-white/70"
+                                      : "justify-end text-white/75"
+                                    : isWaThread
+                                      ? "text-[#667781] dark:text-white/60"
+                                      : "text-muted-foreground",
                                 )}
                               >
                                 {msg.sender?.name && <span>{msg.sender.name} ·</span>}
                                 <span>{new Date(msg.created_at).toLocaleString()}</span>
                                 {isOut && (
                                   msg.status === "read" ? (
-                                    <CheckCheck className="size-3.5 text-sky-300" />
+                                    <CheckCheck className={cn("size-3.5", isWaThread ? "text-[#53bdeb]" : "text-sky-300")} />
                                   ) : msg.status === "delivered" ? (
                                     <CheckCheck className="size-3.5" />
                                   ) : msg.status === "failed" ? (
@@ -2170,9 +2188,11 @@ export default function CommunicationsPage() {
                                 "w-[3px] shrink-0",
                                 replyTo.is_internal || replyTo.message_type === "note"
                                   ? "bg-amber-500"
-                                  : replyTo.direction === "outbound"
-                                    ? "bg-[#6a2ff0]"
-                                    : "bg-emerald-500",
+                                  : isWaThread
+                                    ? "bg-[#00a884]"
+                                    : replyTo.direction === "outbound"
+                                      ? "bg-[#6a2ff0]"
+                                      : "bg-emerald-500",
                               )}
                             />
                             <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2">
@@ -2182,9 +2202,11 @@ export default function CommunicationsPage() {
                                     "block text-[11px] font-semibold leading-tight",
                                     replyTo.is_internal || replyTo.message_type === "note"
                                       ? "text-amber-600 dark:text-amber-300"
-                                      : replyTo.direction === "outbound"
-                                        ? "text-[#6a2ff0] dark:text-[#c3a6ff]"
-                                        : "text-emerald-600 dark:text-emerald-400",
+                                      : isWaThread
+                                        ? "text-[#00a884] dark:text-[#25d366]"
+                                        : replyTo.direction === "outbound"
+                                          ? "text-[#6a2ff0] dark:text-[#c3a6ff]"
+                                          : "text-emerald-600 dark:text-emerald-400",
                                   )}
                                 >
                                   {replyTo.is_internal || replyTo.message_type === "note"
@@ -2220,7 +2242,9 @@ export default function CommunicationsPage() {
                             "relative flex items-center gap-1.5 rounded-2xl border border-border/90 bg-muted/30 p-1.5 transition-colors focus-within:bg-card",
                             composerMode === "note"
                               ? "focus-within:border-amber-500/60"
-                              : "focus-within:border-[#6a2ff0]/50",
+                              : isWaThread
+                                ? "focus-within:border-[#00a884]/70"
+                                : "focus-within:border-[#6a2ff0]/50",
                           )}
                         >
                           {/* Live @mention autocomplete popup */}
@@ -2298,6 +2322,7 @@ export default function CommunicationsPage() {
                             onPickFile={uploadAttachment}
                             hasTemplates={composerMode === "reply" && replyTemplates.length > 0}
                             onOpenTemplates={() => tplSelectTriggerRef.current?.click()}
+                            accentWa={isWaThread}
                           />
                           <input
                             ref={replyInputRef}
@@ -2359,7 +2384,9 @@ export default function CommunicationsPage() {
                               "h-9 shrink-0 rounded-xl px-4 text-[13px] transition-transform active:scale-95",
                               composerMode === "note"
                                 ? "bg-amber-600 text-white hover:bg-amber-700"
-                                : "bg-[#6a2ff0] text-white hover:bg-[#5a22db]",
+                                : isWaThread
+                                  ? "bg-[#00a884] text-white hover:bg-[#008f72]"
+                                  : "bg-[#6a2ff0] text-white hover:bg-[#5a22db]",
                             )}
                             disabled={
                               sendingReply

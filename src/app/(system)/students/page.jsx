@@ -12,7 +12,6 @@ import {
   Pencil,
   Phone,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   UserCheck,
@@ -96,7 +95,6 @@ export default function StudentsPage() {
   const [stats, setStats] = useState(null);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   // Filters & views
   const [search, setSearch] = useState("");
@@ -166,12 +164,6 @@ export default function StudentsPage() {
   useEffect(() => {
     fetchStudents();
   }, [fetchStudents]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([fetchStats(), fetchStudents()]);
-    setRefreshing(false);
-  };
 
   const toggleSelect = (id) => {
     setSelectedIds((prev) =>
@@ -278,31 +270,19 @@ export default function StudentsPage() {
         subtitle="Manage student profiles, enrollment numbers, statuses, guardian info, and Moodle account links."
         icon={GraduationCap}
         actions={
-          <>
+          canCreate && (
             <Button
               size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              onClick={() => {
+                setEditingStudent(null);
+                setModalOpen(true);
+              }}
+              className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
             >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
+              <Plus className="size-4" />
+              New Student
             </Button>
-            {canCreate && (
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingStudent(null);
-                  setModalOpen(true);
-                }}
-                className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
-              >
-                <Plus className="size-4" />
-                New Student
-              </Button>
-            )}
-          </>
+          )
         }
       >
         <div className="relative flex flex-wrap items-center gap-2 border-t border-white/10 px-5 py-2.5 sm:px-6">

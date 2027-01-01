@@ -11,7 +11,6 @@ import {
   Loader2,
   Plus,
   Receipt,
-  RefreshCw,
   Search,
   Trash2,
   Wallet,
@@ -98,7 +97,6 @@ export default function FeesPage() {
   const [students, setStudents] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   // Filters
   const [invSearch, setInvSearch] = useState("");
@@ -144,12 +142,6 @@ export default function FeesPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  };
 
   // Live financial KPIs
   const metrics = useMemo(() => {
@@ -270,39 +262,27 @@ export default function FeesPage() {
         subtitle="Manage tuition fee plans, installment schedules, invoices, and cash, bank transfer, or card receipts."
         icon={Receipt}
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
-            {canCreate && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setNewPlanOpen(true)}
-                  className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                >
-                  <Plus className="size-4" />
-                  New Plan
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => setNewInvoiceOpen(true)}
-                  className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
-                >
-                  <FilePlus2 className="size-4" />
-                  Issue Invoice
-                </Button>
-              </>
-            )}
-          </>
+          canCreate && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setNewPlanOpen(true)}
+                className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              >
+                <Plus className="size-4" />
+                New Plan
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => setNewInvoiceOpen(true)}
+                className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
+              >
+                <FilePlus2 className="size-4" />
+                Issue Invoice
+              </Button>
+            </>
+          )
         }
       >
         <div className="relative flex flex-wrap items-center gap-2 border-t border-white/10 px-5 py-2.5 sm:px-6">

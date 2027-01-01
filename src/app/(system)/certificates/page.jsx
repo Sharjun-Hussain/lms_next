@@ -9,7 +9,6 @@ import {
   Loader2,
   Plus,
   Printer,
-  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
@@ -90,7 +89,6 @@ export default function CertificatesPage() {
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   // Filters
   const [search, setSearch] = useState("");
@@ -140,12 +138,6 @@ export default function CertificatesPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  };
 
   const validCount = certs.filter((c) => !c.voided_at).length;
   const voidedCount = certs.filter((c) => Boolean(c.voided_at)).length;
@@ -298,16 +290,6 @@ export default function CertificatesPage() {
         icon={Award}
         actions={
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
             {tab === "templates" && canCreate && (
               <Button size="sm" onClick={() => setTplOpen(true)} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
                 <Plus className="size-4" />

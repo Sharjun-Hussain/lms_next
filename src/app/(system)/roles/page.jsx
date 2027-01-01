@@ -6,7 +6,6 @@ import {
   Lock,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   Shield,
   Trash2,
@@ -75,7 +74,6 @@ export default function RolesPage() {
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [permSearch, setPermSearch] = useState("");
 
@@ -111,12 +109,6 @@ export default function RolesPage() {
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchAll();
-    setRefreshing(false);
-  };
 
   const filteredRoles = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -239,24 +231,12 @@ export default function RolesPage() {
         subtitle="Configure fine-grained module:action access policies and protect privileged system roles."
         icon={Shield}
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
+          canCreate && (
+            <Button size="sm" onClick={openCreate} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
+              <Plus className="size-4" />
+              New Role
             </Button>
-            {canCreate && (
-              <Button size="sm" onClick={openCreate} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
-                <Plus className="size-4" />
-                New Role
-              </Button>
-            )}
-          </>
+          )
         }
       />
 

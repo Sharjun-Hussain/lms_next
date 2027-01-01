@@ -7,7 +7,6 @@ import {
   GraduationCap,
   Loader2,
   Receipt,
-  RefreshCw,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -39,7 +38,6 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
 
 function csvCell(val) {
@@ -65,7 +63,6 @@ export default function ReportsPage() {
   const [revenue, setRevenue] = useState(null);
   const [exams, setExams] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!token || !canView) return;
@@ -88,12 +85,6 @@ export default function ReportsPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  };
 
   if (!canView) {
     return (
@@ -144,18 +135,6 @@ export default function ReportsPage() {
         title="Reports & Analytics"
         subtitle="Admissions funnel, enrollment distribution, fee collection, and exam performance in real time."
         icon={BarChart3}
-        actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          >
-            <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-            Refresh
-          </Button>
-        }
       />
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">

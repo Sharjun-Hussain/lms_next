@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Trash2,
   User,
+  Wallet,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -32,6 +33,7 @@ import { AssignmentRulesPanel } from "@/components/leads/AssignmentRulesPanel";
 import { ChannelConnectionsPanel } from "@/components/leads/ChannelConnectionsPanel";
 import { AuditLogsPanel } from "@/components/settings/AuditLogsPanel";
 import { EmailSmsSettingsCard } from "@/components/settings/EmailSmsSettingsCard";
+import { FeeRemindersSettingsCard } from "@/components/settings/FeeRemindersSettingsCard";
 import { GeneralSettingsCard } from "@/components/settings/GeneralSettingsCard";
 import { MoodleIntegrationCard } from "@/components/settings/MoodleIntegrationCard";
 import { PipelineSettingsPanel } from "@/components/settings/PipelineSettingsPanel";
@@ -68,6 +70,7 @@ const NAV_GROUPS = [
     heading: "Institute",
     items: [
       { key: "general", label: "General Settings", icon: Building2, tone: "violet", perm: "settings:view" },
+      { key: "fees", label: "Fee Reminders & Receipts", icon: Wallet, tone: "emerald", perm: "settings:view" },
     ],
   },
   {
@@ -490,6 +493,7 @@ export default function SettingsPage() {
           )}
 
           {tab === "general" && <GeneralSettingsCard token={token} />}
+          {tab === "fees" && <FeeRemindersSettingsCard token={token} />}
           {tab === "moodle" && <MoodleIntegrationCard />}
           {tab === "channels" && <ChannelConnectionsPanel token={token} />}
           {tab === "email_sms" && <EmailSmsSettingsCard token={token} />}

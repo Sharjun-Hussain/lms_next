@@ -8,7 +8,6 @@ import {
   GraduationCap,
   Loader2,
   Receipt,
-  RefreshCw,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -56,7 +55,6 @@ export default function StudentPortalPage() {
   const [certificates, setCertificates] = useState([]);
   const [launchError, setLaunchError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!token) return;
@@ -83,12 +81,6 @@ export default function StudentPortalPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  };
 
   const joinExam = async (examId) => {
     setLaunchError("");
@@ -130,18 +122,6 @@ export default function StudentPortalPage() {
             : "Your courses, hall tickets, results, fees, and certificates."
         }
         icon={GraduationCap}
-        actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          >
-            <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-            Refresh
-          </Button>
-        }
       />
 
       {!profile && (

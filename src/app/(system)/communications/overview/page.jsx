@@ -14,7 +14,6 @@ import {
   PhoneCall,
   PhoneMissed,
   PhoneOff,
-  RefreshCw,
   Send,
   Settings,
   Share2,
@@ -159,16 +158,6 @@ export default function CommunicationsOverviewPage() {
                 </button>
               ))}
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={load}
-              disabled={loading}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className={cn("size-4", loading && "animate-spin")} />
-              Refresh
-            </Button>
             <Button size="sm" asChild className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
               <Link href="/communications?channel=all">
                 <Inbox className="size-4" />

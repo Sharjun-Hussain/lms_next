@@ -11,7 +11,6 @@ import {
   Loader2,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   UserPlus,
@@ -101,7 +100,6 @@ export default function AcademicsPage() {
   const [plans, setPlans] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [pushingId, setPushingId] = useState(null);
 
   // Filters
@@ -156,12 +154,6 @@ export default function AcademicsPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  };
 
   const q = search.trim().toLowerCase();
 
@@ -246,16 +238,6 @@ export default function AcademicsPage() {
         icon={BookOpen}
         actions={
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
             {tab === "programs" && canCreateProg && (
               <Button size="sm" onClick={() => setProgModal({ open: true, item: null })} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
                 <Plus className="size-4" />

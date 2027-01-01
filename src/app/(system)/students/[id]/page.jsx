@@ -24,7 +24,6 @@ import {
   Plus,
   Printer,
   Receipt,
-  RefreshCw,
   Search,
   Send,
   Shield,
@@ -148,7 +147,6 @@ export default function StudentDetailPage() {
   const [plans, setPlans] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState(null);
 
   // Enroll form
@@ -208,12 +206,6 @@ export default function StudentDetailPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  };
 
   const progressByCourse = useMemo(() => {
     const map = {};
@@ -477,15 +469,6 @@ export default function StudentDetailPage() {
                 <ArrowLeft className="size-4" />
                 Students
               </Link>
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
             </Button>
             {canMessage && (student.phone || student.email) && (
               <Button

@@ -9,7 +9,6 @@ import {
   Loader2,
   Pencil,
   Plus,
-  RefreshCw,
   RotateCcw,
   Search,
   Send,
@@ -46,7 +45,6 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
 
 const EXAM_BADGE = {
@@ -81,7 +79,6 @@ export default function ExamsPage() {
   const [batches, setBatches] = useState([]);
   const [reEvals, setReEvals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
   // Filters
@@ -125,12 +122,6 @@ export default function ExamsPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  };
 
   const publishedCount = exams.filter((e) => e.status === "published").length;
   const resultsPublishedCount = exams.filter((e) => e.status === "results_published").length;
@@ -212,28 +203,16 @@ export default function ExamsPage() {
         subtitle="Schedule batch-specific or course-wide Moodle exams & assignments, sync grades, publish results, and review re-evaluations."
         icon={CalendarDays}
         actions={
-          <>
+          canCreate && (
             <Button
               size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              onClick={() => setExamModal({ open: true, item: null })}
+              className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
             >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
+              <Plus className="size-4" />
+              Schedule Exam
             </Button>
-            {canCreate && (
-              <Button
-                size="sm"
-                onClick={() => setExamModal({ open: true, item: null })}
-                className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
-              >
-                <Plus className="size-4" />
-                Schedule Exam
-              </Button>
-            )}
-          </>
+          )
         }
       >
         <div className="relative flex flex-wrap items-center gap-2 border-t border-white/10 px-5 py-2.5 sm:px-6">

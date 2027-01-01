@@ -7,7 +7,6 @@ import {
   Pencil,
   Play,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   XCircle,
@@ -189,28 +188,16 @@ export default function AutomationsPage() {
         meta={`${activeCount} of ${rules.length} rule(s) active`}
         icon={Zap}
         actions={
-          <div className="flex items-center gap-2">
+          canCreate && (
             <Button
               size="sm"
-              variant="outline"
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20"
-              onClick={loadAll}
-              disabled={loading}
+              className="bg-[#6a2ff0] text-white hover:bg-[#5924d1] dark:bg-[#7c4dff] dark:text-white"
+              onClick={() => setModal({ open: true, rule: null })}
             >
-              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-              Refresh
+              <Plus className="size-4" />
+              New Rule
             </Button>
-            {canCreate && (
-              <Button
-                size="sm"
-                className="bg-[#6a2ff0] text-white hover:bg-[#5924d1] dark:bg-[#7c4dff] dark:text-white"
-                onClick={() => setModal({ open: true, rule: null })}
-              >
-                <Plus className="size-4" />
-                New Rule
-              </Button>
-            )}
-          </div>
+          )
         }
       />
 

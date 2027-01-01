@@ -7,7 +7,6 @@ import {
   Pencil,
   Phone,
   Plus,
-  RefreshCw,
   Search,
   Shield,
   UserCheck,
@@ -100,7 +99,6 @@ export default function UsersPage() {
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -160,12 +158,6 @@ export default function UsersPage() {
   useEffect(() => {
     fetchRoles();
   }, [fetchRoles]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([fetchUsers(page), fetchRoles()]);
-    setRefreshing(false);
-  };
 
   const filteredUsers = useMemo(
     () =>
@@ -292,24 +284,12 @@ export default function UsersPage() {
         subtitle="Manage staff, lecturers, counselors, role assignments, and account access states."
         icon={Users}
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
+          canCreate && (
+            <Button size="sm" onClick={openCreate} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
+              <Plus className="size-4" />
+              New User
             </Button>
-            {canCreate && (
-              <Button size="sm" onClick={openCreate} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
-                <Plus className="size-4" />
-                New User
-              </Button>
-            )}
-          </>
+          )
         }
       />
 

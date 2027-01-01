@@ -203,4 +203,21 @@
   }
 }
 
+/* Authentic WhatsApp Web subtle geometric wallpaper */
+.waWallpaper {
+  background-color: #efeae2;
+  background-image:
+    radial-gradient(circle at 20px 20px, rgba(17, 27, 33, 0.045) 1.4px, transparent 1.5px),
+    radial-gradient(circle at 52px 52px, rgba(0, 168, 132, 0.05) 1.2px, transparent 1.3px);
+  background-size: 64px 64px;
+}
+
+:global(.dark) .waWallpaper {
+  background-color: #0b141a;
+  background-image:
+    radial-gradient(circle at 20px 20px, rgba(233, 237, 239, 0.035) 1.3px, transparent 1.4px),
+    radial-gradient(circle at 52px 52px, rgba(0, 168, 132, 0.055) 1.2px, transparent 1.3px);
+  background-size: 64px 64px;
+}
+
 
