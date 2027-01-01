@@ -115,6 +115,8 @@ export function CustomSidebar() {
           "communications:meta",
           "communications:sms",
           "communications:calls",
+          "communications:outbox",
+          "communications:templates",
         ],
         items: [
           {

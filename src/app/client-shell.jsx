@@ -17,6 +17,7 @@ export default function ClientShell({ children }) {
           {children}
           <Toaster
             position="bottom-right"
+            offset={24}
             visibleToasts={4}
             duration={3600}
             gap={10}

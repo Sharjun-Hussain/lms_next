@@ -9,9 +9,11 @@ import {
   PhoneOutgoing,
   RefreshCw,
   Search,
+  Trash2,
   Volume2,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { StudioIconTile, StudioSection } from "@/components/design/StudioPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,7 +54,15 @@ const STATUS_BADGE = {
   failed: "destructive",
 };
 
-export function CallLogsPanel({ token, capabilities, onRefreshCapabilities, refreshingCaps, users = [] }) {
+export function CallLogsPanel({
+  token,
+  capabilities,
+  onRefreshCapabilities,
+  refreshingCaps,
+  users = [],
+  canUpdate = false,
+  canDelete = false,
+}) {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -83,11 +93,28 @@ export function CallLogsPanel({ token, capabilities, onRefreshCapabilities, refr
   }, [loadCalls]);
 
   const updateCall = async (id, patch) => {
-    await api.patch(`/communications/calls/${id}`, patch, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    setEditingNoteId(null);
-    loadCalls();
+    try {
+      await api.patch(`/communications/calls/${id}`, patch, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setEditingNoteId(null);
+      toast.success("Call log updated.");
+      loadCalls();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not update call log.");
+    }
+  };
+
+  const deleteCall = async (id) => {
+    try {
+      await api.delete(`/communications/calls/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      toast.success("Call log deleted.");
+      loadCalls();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not delete call log.");
+    }
   };
 
   const callingEnabled = Boolean(capabilities?.enabled);
@@ -177,18 +204,19 @@ export function CallLogsPanel({ token, capabilities, onRefreshCapabilities, refr
               <TableHead>Recording</TableHead>
               <TableHead>Assigned</TableHead>
               <TableHead>Notes</TableHead>
+              {canDelete && <TableHead className="text-right">Action</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center">
+                <TableCell colSpan={canDelete ? 8 : 7} className="py-10 text-center">
                   <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
                 </TableCell>
               </TableRow>
             ) : calls.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-[13px] text-muted-foreground">
+                <TableCell colSpan={canDelete ? 8 : 7} className="py-10 text-center text-[13px] text-muted-foreground">
                   {callingEnabled
                     ? "No WhatsApp calls recorded yet."
                     : "Calling is disabled in Meta for this number. Historical or webhook call records will appear here once enabled."}
@@ -249,23 +277,29 @@ export function CallLogsPanel({ token, capabilities, onRefreshCapabilities, refr
                       )}
                     </TableCell>
                     <TableCell>
-                      <Select
-                        value={c.assigned_to || "none"}
-                        onValueChange={(v) => updateCall(c.id, { assigned_to: v === "none" ? null : v })}
-                      >
-                        <SelectTrigger className="h-8 w-36 text-xs">
-                          <SelectValue placeholder="Unassigned" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Unassigned</SelectItem>
-                          {users.map((u) => (
-                            <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      {canUpdate ? (
+                        <Select
+                          value={c.assigned_to || "none"}
+                          onValueChange={(v) => updateCall(c.id, { assigned_to: v === "none" ? null : v })}
+                        >
+                          <SelectTrigger className="h-8 w-36 text-xs">
+                            <SelectValue placeholder="Unassigned" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Unassigned</SelectItem>
+                            {users.map((u) => (
+                              <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {c.assignee?.name || "Unassigned"}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="min-w-[180px]">
-                      {editingNoteId === c.id ? (
+                      {canUpdate && editingNoteId === c.id ? (
                         <div className="flex gap-1.5">
                           <Input
                             className="h-8 text-xs"
@@ -277,7 +311,7 @@ export function CallLogsPanel({ token, capabilities, onRefreshCapabilities, refr
                             Save
                           </Button>
                         </div>
-                      ) : (
+                      ) : canUpdate ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -288,8 +322,23 @@ export function CallLogsPanel({ token, capabilities, onRefreshCapabilities, refr
                         >
                           {c.notes || "+ Add note"}
                         </button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">{c.notes || "—"}</span>
                       )}
                     </TableCell>
+                    {canDelete && (
+                      <TableCell className="text-right">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-8"
+                          title="Delete call log"
+                          onClick={() => deleteCall(c.id)}
+                        >
+                          <Trash2 className="size-3.5 text-red-500" />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })

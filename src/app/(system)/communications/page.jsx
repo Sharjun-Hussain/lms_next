@@ -179,7 +179,8 @@ export default function CommunicationsPage() {
     if (hasPermission("communications:sms")) out.push("sms");
     return out;
   }, [hasPermission]);
-  const canAccessAnyComm = canView || canOverview || allowedChannels.length > 0 || canCalls || canOutbox || canTemplates;
+  const canAccessInbox = canView || allowedChannels.length > 0;
+  const canAccessAnyComm = canAccessInbox || canOverview || canCalls || canOutbox || canTemplates;
   const token = session?.accessToken || "";
   const auth = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
@@ -257,15 +258,22 @@ export default function CommunicationsPage() {
 
   const flash = useCallback((type, text) => {
     if (!text) return;
-    if (type === "error") toast.error(text);
-    else if (type === "warning") toast.warning(text);
-    else toast.success(text);
+    if (type === "error") toast.error(text, { id: text });
+    else if (type === "warning") toast.warning(text, { id: text });
+    else toast.success(text, { id: text });
   }, []);
 
+  // Lightweight single-request stats refresh (safe after actions & socket events)
   const loadMeta = useCallback(async () => {
-    if (!token || !canView) return;
-    const [statsRes, statusRes, capsRes, leadsRes, studentsRes, usersRes, coursesRes] = await Promise.all([
-      api.get("/communications/stats", auth()).catch(() => null),
+    if (!token || !canAccessInbox) return;
+    const statsRes = await api.get("/communications/stats", auth()).catch(() => null);
+    if (statsRes?.data?.data) setStats(statsRes.data.data);
+  }, [token, canAccessInbox, auth]);
+
+  // Reference data fetched once on mount (prevents 429 rate-limit bursts)
+  const loadReferenceData = useCallback(async () => {
+    if (!token || !canAccessAnyComm) return;
+    const [statusRes, capsRes, leadsRes, studentsRes, usersRes, coursesRes] = await Promise.all([
       api.get("/integrations/status", auth()).catch(() => null),
       api.get("/communications/whatsapp/capabilities", auth()).catch(() => null),
       api.get("/leads?page=1&size=100", auth()).catch(() => null),
@@ -273,14 +281,13 @@ export default function CommunicationsPage() {
       api.get("/users?page=1&size=100", auth()).catch(() => null),
       api.get("/courses?page=1&size=100", auth()).catch(() => null),
     ]);
-    if (statsRes?.data?.data) setStats(statsRes.data.data);
     if (statusRes?.data?.data) setChannelStatus(statusRes.data.data);
     if (capsRes?.data?.data) setWaCapabilities(capsRes.data.data);
     setLeads(leadsRes?.data?.data?.data || []);
     setStudents(studentsRes?.data?.data?.data || []);
     setUsers(usersRes?.data?.data?.data || usersRes?.data?.data || []);
     setCourses(coursesRes?.data?.data?.data || []);
-  }, [token, canView, auth]);
+  }, [token, canAccessAnyComm, auth]);
 
   const refreshWaCapabilities = useCallback(async () => {
     if (!token) return;
@@ -302,9 +309,9 @@ export default function CommunicationsPage() {
     }
   }, [token, auth, flash]);
 
-  const loadInbox = useCallback(async () => {
-    if (!token || !canView) return;
-    setLoadingInbox(true);
+  const loadInbox = useCallback(async ({ silent = false } = {}) => {
+    if (!token || !canAccessInbox) return;
+    if (!silent) setLoadingInbox(true);
     try {
       const params = new URLSearchParams({ size: "60", view: convView });
       if (convSearch.trim()) params.set("search", convSearch.trim());
@@ -312,11 +319,20 @@ export default function CommunicationsPage() {
       const res = await api.get(`/communications/conversations?${params}`, auth());
       setConversations(res.data?.data?.data || []);
     } catch (err) {
-      flash("error", err.response?.data?.message || "Could not load inbox.");
+      if (!silent) flash("error", err.response?.data?.message || "Could not load inbox.");
     } finally {
-      setLoadingInbox(false);
+      if (!silent) setLoadingInbox(false);
     }
-  }, [token, canView, auth, convView, convSearch, convChannel, flash]);
+  }, [token, canAccessInbox, auth, convView, convSearch, convChannel, flash]);
+
+  const applyConvUpdate = useCallback((convId, updater) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === convId ? updater(c) : c)),
+    );
+    setSelectedConv((prev) =>
+      prev?.id === convId ? updater(prev) : prev,
+    );
+  }, []);
 
   const loadOutbox = useCallback(async () => {
     if (!token || !canView) return;
@@ -365,12 +381,16 @@ export default function CommunicationsPage() {
   }, [loadMeta]);
 
   useEffect(() => {
+    loadReferenceData();
+  }, [loadReferenceData]);
+
+  useEffect(() => {
     loadInbox();
   }, [loadInbox]);
 
   useEffect(() => {
-    loadOutbox();
-  }, [loadOutbox]);
+    if (tab === "outbox") loadOutbox();
+  }, [tab, loadOutbox]);
 
   useEffect(() => {
     loadTemplates();
@@ -378,11 +398,17 @@ export default function CommunicationsPage() {
 
   const handleRefreshAll = async () => {
     setRefreshing(true);
-    await Promise.all([loadMeta(), loadInbox(), loadOutbox(), loadTemplates()]);
+    await Promise.all([
+      loadMeta(),
+      loadInbox(),
+      tab === "outbox" ? loadOutbox() : Promise.resolve(),
+      loadTemplates(),
+    ]);
     setRefreshing(false);
   };
 
   const openConversation = useCallback(async (conv) => {
+    const hadUnread = Number(conv?.unread_count || 0) > 0;
     setSelectedConv(conv);
     setLoadingThread(true);
     try {
@@ -394,10 +420,12 @@ export default function CommunicationsPage() {
         setSelectedConv(res.data.data.conversation);
       }
       setThread(res.data?.data?.data || []);
-      setConversations((prev) =>
-        prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)),
-      );
-      loadMeta();
+      if (hadUnread) {
+        setConversations((prev) =>
+          prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)),
+        );
+        loadMeta();
+      }
     } catch {
       setThread([]);
     } finally {
@@ -462,6 +490,15 @@ export default function CommunicationsPage() {
       reconnection: true,
     });
 
+    let syncTimer = null;
+    const scheduleSilentSync = () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        loadInbox({ silent: true });
+        loadMeta();
+      }, 350);
+    };
+
     socket.on("conversation:message", (evt) => {
       if (evt?.conversation_id && selectedConvRef.current?.id === evt.conversation_id && evt.message) {
         setThread((prev) => {
@@ -469,8 +506,7 @@ export default function CommunicationsPage() {
           return [...prev, evt.message];
         });
       }
-      loadInbox();
-      loadMeta();
+      scheduleSilentSync();
     });
 
     socket.on("conversation:message_updated", (evt) => {
@@ -488,24 +524,15 @@ export default function CommunicationsPage() {
       );
     });
 
-    socket.on("inbox:updated", (evt) => {
-      loadInbox();
-      loadMeta();
-      if (evt?.conversation_id && selectedConvRef.current?.id === evt.conversation_id) {
-        api
-          .get(`/communications/conversations/${evt.conversation_id}/messages`, auth())
-          .then((res) => {
-            if (res.data?.data?.conversation) setSelectedConv(res.data.data.conversation);
-            if (res.data?.data?.data) setThread(res.data.data.data);
-          })
-          .catch(() => null);
-      }
+    socket.on("inbox:updated", () => {
+      scheduleSilentSync();
     });
 
     return () => {
+      if (syncTimer) clearTimeout(syncTimer);
       socket.disconnect();
     };
-  }, [token, canView, auth, loadInbox, loadMeta]);
+  }, [token, canView, loadInbox, loadMeta]);
 
   const sendReply = async (e) => {
     e?.preventDefault?.();
@@ -542,22 +569,54 @@ export default function CommunicationsPage() {
   };
 
   const assignConversation = async (conv, assigneeId) => {
+    const nextId = assigneeId === "unassigned" ? null : assigneeId;
+    const nextUser = nextId ? users.find((u) => u.id === nextId) || null : null;
+    const snapshot = conv;
+
+    // Instant optimistic update (no spinner, no flicker)
+    applyConvUpdate(conv.id, (c) => ({
+      ...c,
+      assignee_id: nextId,
+      assignee: nextUser ? { id: nextUser.id, name: nextUser.name, email: nextUser.email } : null,
+    }));
+
     try {
       const res = await api.patch(
         `/communications/conversations/${conv.id}/assign`,
-        { assignee_id: assigneeId === "unassigned" ? null : assigneeId },
+        { assignee_id: nextId },
         auth(),
       );
       const updated = res.data?.data;
-      if (updated) setSelectedConv(updated);
-      await Promise.all([loadInbox(), loadMeta()]);
+      if (updated) applyConvUpdate(conv.id, () => updated);
+      loadMeta();
+      // If current filtered view no longer includes this item, silently sync
+      if (convView === "unassigned" || convView === "mine") loadInbox({ silent: true });
       flash("success", res.data?.message || "Assignee updated (user notified).");
     } catch (err) {
+      applyConvUpdate(conv.id, () => snapshot);
       flash("error", err.response?.data?.message || "Could not assign conversation.");
     }
   };
 
   const updateConvMeta = async (conv, patch, okText) => {
+    const snapshot = conv;
+
+    // Instant optimistic update on both left card and thread header
+    applyConvUpdate(conv.id, (c) => ({ ...c, ...patch }));
+    if (patch.is_flagged !== undefined && patch.is_flagged !== conv.is_flagged) {
+      setStats((prev) =>
+        prev
+          ? {
+              ...prev,
+              flagged_conversations: Math.max(
+                0,
+                (prev.flagged_conversations || 0) + (patch.is_flagged ? 1 : -1),
+              ),
+            }
+          : prev,
+      );
+    }
+
     try {
       const res = await api.patch(
         `/communications/conversations/${conv.id}/meta`,
@@ -565,25 +624,44 @@ export default function CommunicationsPage() {
         auth(),
       );
       const updated = res.data?.data;
-      if (updated) setSelectedConv(updated);
-      await Promise.all([loadInbox(), loadMeta()]);
+      if (updated) applyConvUpdate(conv.id, () => updated);
+      loadMeta();
+      if (
+        (patch.status !== undefined && (convView === "closed" || convView === "pending" || convView === "unassigned"))
+        || (patch.is_flagged !== undefined && convView === "flagged")
+      ) {
+        loadInbox({ silent: true });
+      }
       if (okText) flash("success", okText);
     } catch (err) {
+      applyConvUpdate(conv.id, () => snapshot);
+      loadMeta();
       flash("error", err.response?.data?.message || "Could not update conversation.");
     }
   };
 
   const unblockConversation = async (conv) => {
+    const snapshot = conv;
+    applyConvUpdate(conv.id, (c) => ({
+      ...c,
+      is_blocked: false,
+      is_spam: false,
+      block_reason: null,
+      status: "open",
+    }));
     try {
       const res = await api.patch(
         `/communications/conversations/${conv.id}/block`,
         { is_blocked: false, is_spam: false },
         auth(),
       );
-      if (res.data?.data) setSelectedConv(res.data.data);
-      await Promise.all([loadInbox(), loadMeta()]);
+      const updated = res.data?.data;
+      if (updated) applyConvUpdate(conv.id, () => updated);
+      loadInbox({ silent: true });
+      loadMeta();
       flash("success", "Contact unblocked.");
     } catch (err) {
+      applyConvUpdate(conv.id, () => snapshot);
       flash("error", err.response?.data?.message || "Could not unblock contact.");
     }
   };
@@ -1002,7 +1080,7 @@ export default function CommunicationsPage() {
               Export CSV
             </Button>
           )}
-          {tab === "templates" && canCreate && (
+          {tab === "templates" && canTemplates && canCreate && (
             <Button
               size="sm"
               onClick={() => {
@@ -1135,9 +1213,15 @@ export default function CommunicationsPage() {
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-1.5">
-                              {conv.is_flagged && <Flag className="size-3 shrink-0 fill-amber-500 text-amber-500" />}
-                              {conv.is_blocked && <Ban className="size-3 shrink-0 text-red-500" />}
-                              {conv.is_muted && <BellOff className="size-3 shrink-0 text-muted-foreground" />}
+                              {conv.is_flagged && (
+                                <Flag className="size-3 shrink-0 fill-amber-500 text-amber-500 animate-in fade-in zoom-in-75 duration-200" />
+                              )}
+                              {conv.is_blocked && (
+                                <Ban className="size-3 shrink-0 text-red-500 animate-in fade-in zoom-in-75 duration-200" />
+                              )}
+                              {conv.is_muted && (
+                                <BellOff className="size-3 shrink-0 text-muted-foreground animate-in fade-in zoom-in-75 duration-200" />
+                              )}
                               <span className="truncate text-[13px] font-semibold text-foreground">
                                 {conv.contact_name || conv.lead?.name || conv.contact}
                               </span>
@@ -1157,30 +1241,33 @@ export default function CommunicationsPage() {
                                 {ch.label}
                               </Badge>
                               {conv.priority && conv.priority !== "medium" && (
-                                <Badge variant={(PRIORITY_STYLE[conv.priority] || PRIORITY_STYLE.medium).badge} className="px-1.5 py-0 text-[9.5px]">
+                                <Badge
+                                  variant={(PRIORITY_STYLE[conv.priority] || PRIORITY_STYLE.medium).badge}
+                                  className="px-1.5 py-0 text-[9.5px] animate-in fade-in zoom-in-75 duration-200"
+                                >
                                   {conv.priority}
                                 </Badge>
                               )}
                               {conv.assignee?.name && (
-                                <span className="truncate text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff]">
+                                <span className="truncate text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff] animate-in fade-in duration-200">
                                   @{conv.assignee.name.split(" ")[0]}
                                 </span>
                               )}
                               {conv.lead_id && (
-                                <Badge variant="success" className="px-1 py-0 text-[9px]">Lead</Badge>
+                                <Badge variant="success" className="px-1 py-0 text-[9px] animate-in fade-in zoom-in-75 duration-200">Lead</Badge>
                               )}
                               {conv.student_id && (
-                                <Badge variant="info" className="px-1 py-0 text-[9px]">Student</Badge>
+                                <Badge variant="info" className="px-1 py-0 text-[9px] animate-in fade-in zoom-in-75 duration-200">Student</Badge>
                               )}
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
                               {conv.status !== "open" && (
-                                <Badge variant="slate" className="px-1.5 py-0 text-[9.5px] capitalize">
+                                <Badge variant="slate" className="px-1.5 py-0 text-[9.5px] capitalize animate-in fade-in zoom-in-75 duration-200">
                                   {conv.status}
                                 </Badge>
                               )}
                               {conv.unread_count > 0 && (
-                                <Badge className="px-1.5 py-0 text-[10px] tabular-nums">
+                                <Badge className="px-1.5 py-0 text-[10px] tabular-nums animate-in fade-in zoom-in-75 duration-200">
                                   {conv.unread_count}
                                 </Badge>
                               )}
@@ -1787,6 +1874,8 @@ export default function CommunicationsPage() {
             refreshingCaps={refreshingCaps}
             onRefreshCapabilities={refreshWaCapabilities}
             users={users}
+            canUpdate={canCalls && canUpdate}
+            canDelete={canCalls && canDelete}
           />
         </TabsContent>
 
@@ -1932,7 +2021,7 @@ export default function CommunicationsPage() {
                             className="text-right"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {m.status === "failed" && canCreate && (
+                            {m.status === "failed" && canOutbox && canCreate && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -2171,7 +2260,7 @@ export default function CommunicationsPage() {
                         </Button>
                       )}
                       <div className="ml-auto flex items-center gap-1">
-                        {canUpdate && (
+                        {canTemplates && canUpdate && (
                           <Button
                             size="icon"
                             variant="ghost"
@@ -2182,7 +2271,7 @@ export default function CommunicationsPage() {
                             <Power className={cn("size-3.5", t.is_active ? "text-emerald-600" : "text-muted-foreground")} />
                           </Button>
                         )}
-                        {canCreate && (
+                        {canTemplates && canCreate && (
                           <Button
                             size="icon"
                             variant="ghost"
@@ -2193,7 +2282,7 @@ export default function CommunicationsPage() {
                             <Copy className="size-3.5" />
                           </Button>
                         )}
-                        {canUpdate && (
+                        {canTemplates && canUpdate && (
                           <Button
                             size="icon"
                             variant="ghost"
@@ -2207,7 +2296,7 @@ export default function CommunicationsPage() {
                             <Pencil className="size-3.5" />
                           </Button>
                         )}
-                        {canDelete && (
+                        {canTemplates && canDelete && (
                           <Button
                             size="icon"
                             variant="ghost"
@@ -2259,7 +2348,7 @@ export default function CommunicationsPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex items-center gap-1">
-                            {canUpdate && (
+                            {canTemplates && canUpdate && (
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -2272,7 +2361,7 @@ export default function CommunicationsPage() {
                                 <Pencil className="size-3.5" />
                               </Button>
                             )}
-                            {canDelete && (
+                            {canTemplates && canDelete && (
                               <Button
                                 size="icon"
                                 variant="ghost"
