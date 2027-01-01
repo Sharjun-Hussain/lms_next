@@ -61,7 +61,9 @@ export function GeneralSettingsCard({ token }) {
         address: m["general.address"] || "",
       });
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not fetch general settings.");
+      toast.error(err.response?.data?.message || "Could not fetch general settings.", {
+        id: "general-settings-load-err",
+      });
     } finally {
       setLoading(false);
     }

@@ -1,4 +1,5 @@
 import { signOut } from "next-auth/react";
+import { setInstituteIdClient } from "./institute-cookie";
 
 /**
  * Global App Logout helper — revokes active database Refresh Tokens
@@ -25,6 +26,7 @@ export async function handleAppLogout(session, options = {}) {
   } catch (err) {
     console.error("[Logout Exception]", err);
   } finally {
+    setInstituteIdClient("");
     await signOut({ callbackUrl: options.callbackUrl || "/login" });
   }
 }

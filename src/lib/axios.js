@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getInstituteIdClient } from "./institute-cookie";
+import { getInstituteIdClient, setInstituteIdClient } from "./institute-cookie";
 
 // create axios instance with base URL if needed
 const baseURL =
@@ -32,6 +32,11 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // Clear stale institute cookie if backend rejects tenant membership
+    const errCode = error.response?.data?.errors?.code;
+    if (error.response?.status === 403 && errCode === "TENANT_ACCESS_DENIED") {
+      setInstituteIdClient("");
+    }
     // Only redirect to login on 401 Unauthorized (token expired/invalid/missing).
     // Do NOT redirect on 403 Forbidden — that means the user IS authenticated but
     // lacks permission, and should stay on the page and see an error message instead.

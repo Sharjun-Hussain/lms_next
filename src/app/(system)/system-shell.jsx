@@ -6,6 +6,7 @@ import { Suspense, useEffect, useTransition } from "react";
 import { CustomSidebar } from "@/components/custom-sidebar";
 import { SystemBreadcrumb } from "@/components/general/breadcrumb/Breadcrumb";
 import { useNavigationStore } from "@/store/useNavigationStore";
+import { setInstituteIdClient } from "@/lib/institute-cookie";
 import { DashboardLayoutSkeleton } from "../skeletons/dashboard/dashboard-skeleton";
 
 // Isolated so useSearchParams has its own Suspense boundary (required by
@@ -32,9 +33,18 @@ function NavigationTracker() {
 }
 
 function ShellContent({ children }) {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+
+  // Always keep `selected_institute_id` cookie synced with the signed-in user's
+  // active institute (even for single-institute users where the switcher hides).
+  useEffect(() => {
+    const instId = session?.user?.active_institute_id;
+    if (status === "authenticated" && instId) {
+      setInstituteIdClient(instId);
+    }
+  }, [status, session?.user?.active_institute_id]);
 
   useEffect(() => {
     if (status === "unauthenticated") {
