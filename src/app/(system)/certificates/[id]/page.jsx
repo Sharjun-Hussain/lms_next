@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  FileDown,
   FileText,
   GraduationCap,
   History,
@@ -43,6 +44,10 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermission } from "@/hooks/use-permission";
+import {
+  downloadCertificatePdf,
+  extractDownloadError,
+} from "@/lib/certificateDownloads";
 import api from "@/lib/axios";
 import { cn } from "@/lib/utils";
 
@@ -116,6 +121,7 @@ export default function CertificateDetailPage() {
   const [voidReason, setVoidReason] = useState("");
   const [voiding, setVoiding] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -186,6 +192,21 @@ export default function CertificateDetailPage() {
       );
     } finally {
       setPrinting(false);
+    }
+  };
+
+  const downloadPdf = async () => {
+    if (!cert) return;
+    setDownloadingPdf(true);
+    try {
+      const filename = await downloadCertificatePdf(cert, auth());
+      toast.success(`Downloaded ${filename}.`);
+    } catch (err) {
+      toast.error(
+        await extractDownloadError(err, "Could not download certificate PDF."),
+      );
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -279,6 +300,20 @@ export default function CertificateDetailPage() {
                 <Button
                   size="sm"
                   className="h-9 bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
+                  onClick={downloadPdf}
+                  disabled={downloadingPdf}
+                >
+                  {downloadingPdf ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <FileDown className="size-3.5" />
+                  )}
+                  Download PDF
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-9"
                   onClick={printCert}
                   disabled={printing}
                 >

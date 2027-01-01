@@ -10,11 +10,16 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FileDown,
   FileText,
+  FolderTree,
   GraduationCap,
+  LayoutTemplate,
   Loader2,
+  Pencil,
   Plus,
   Printer,
+  QrCode,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -23,7 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfirm } from "@/components/common/ConfirmDialogProvider";
 import { toast } from "sonner";
 import {
@@ -64,6 +69,13 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
+import {
+  downloadCertificatePdf,
+  downloadCertificatesZip,
+  extractDownloadError,
+  resolveUploadUrl,
+} from "@/lib/certificateDownloads";
+import { summarizeTemplateLayout } from "@/lib/certificateTemplates";
 import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
 
@@ -77,9 +89,6 @@ export default function CertificatesPage() {
   const { data: session } = useSession();
   const { hasPermission } = usePermission();
   const confirm = useConfirm();
-  const tplNameId = useId();
-  const issuerNameId = useId();
-  const issuerTitleId = useId();
 
   const canView = hasPermission("certificates:view");
   const canIssue = hasPermission("certificates:issue");
@@ -118,12 +127,11 @@ export default function CertificatesPage() {
   const [issueResults, setIssueResults] = useState(null);
   const [issuing, setIssuing] = useState(false);
 
-  // Template modal
-  const [tplOpen, setTplOpen] = useState(false);
-  const [tplName, setTplName] = useState("");
-  const [issuerName, setIssuerName] = useState("");
-  const [issuerTitle, setIssuerTitle] = useState("");
-  const [savingTpl, setSavingTpl] = useState(false);
+  // PDF / ZIP downloads + selection
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [folderBy, setFolderBy] = useState("student_course");
+  const [downloadingId, setDownloadingId] = useState("");
+  const [zipping, setZipping] = useState(false);
 
   const flash = useCallback((type, text) => {
     if (!text) return;
@@ -154,7 +162,10 @@ export default function CertificatesPage() {
         fetchAllStudents().catch(() => []),
         api.get("/courses", auth()).catch(() => ({ data: { data: { data: [] } } })),
       ]);
-      setCerts(cRes.data?.data?.data || []);
+      const certRows = cRes.data?.data?.data || [];
+      setCerts(certRows);
+      const rowIds = new Set(certRows.map((row) => row.id));
+      setSelectedIds((prev) => prev.filter((id) => rowIds.has(id)));
       setTemplates(tRes.data?.data?.data || []);
       setStudents(studentRows || []);
       setCourses(coRes.data?.data?.data || []);
@@ -168,6 +179,13 @@ export default function CertificatesPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested && ["issued", "templates"].includes(requested)) {
+      setTab(requested);
+    }
+  }, []);
 
   const validCount = certs.filter((c) => !c.voided_at).length;
   const voidedCount = certs.filter((c) => Boolean(c.voided_at)).length;
@@ -185,6 +203,26 @@ export default function CertificatesPage() {
       return true;
     });
   }, [certs, search, statusFilter, courseFilter]);
+
+  const filteredIds = useMemo(() => filteredCerts.map((cert) => cert.id), [filteredCerts]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allFilteredSelected =
+    filteredIds.length > 0 && filteredIds.every((id) => selectedIdSet.has(id));
+  const someFilteredSelected = filteredIds.some((id) => selectedIdSet.has(id));
+
+  const toggleSelectAll = (checked) => {
+    setSelectedIds((prev) => {
+      if (checked) return [...new Set([...prev, ...filteredIds])];
+      const remove = new Set(filteredIds);
+      return prev.filter((id) => !remove.has(id));
+    });
+  };
+
+  const toggleSelectCert = (id, checked) => {
+    setSelectedIds((prev) =>
+      checked ? [...new Set([...prev, id])] : prev.filter((x) => x !== id),
+    );
+  };
 
   const issuedPairKeys = useMemo(() => {
     const keys = new Set();
@@ -360,30 +398,31 @@ export default function CertificatesPage() {
     }
   };
 
-  const createTemplate = async (e) => {
-    e.preventDefault();
-    if (!tplName.trim()) return;
-    setSavingTpl(true);
+  const downloadPdf = async (cert) => {
+    setDownloadingId(cert.id);
     try {
-      await api.post(
-        "/certificates/templates",
-        {
-          name: tplName.trim(),
-          issuer_name: issuerName.trim() || null,
-          issuer_title: issuerTitle.trim() || null,
-        },
-        auth(),
-      );
-      flash("success", "Template created.");
-      setTplOpen(false);
-      setTplName("");
-      setIssuerName("");
-      setIssuerTitle("");
-      await loadAll();
+      const filename = await downloadCertificatePdf(cert, auth());
+      flash("success", `Downloaded ${filename}.`);
     } catch (err) {
-      flash("error", err.response?.data?.message || "Could not create template.");
+      flash("error", await extractDownloadError(err, "Could not download certificate PDF."));
     } finally {
-      setSavingTpl(false);
+      setDownloadingId("");
+    }
+  };
+
+  const downloadZip = async () => {
+    if (selectedIds.length === 0 || zipping) return;
+    setZipping(true);
+    try {
+      const filename = await downloadCertificatesZip(selectedIds, folderBy, auth());
+      flash(
+        "success",
+        `Downloaded ${filename} (${selectedIds.length} certificate${selectedIds.length === 1 ? "" : "s"}).`,
+      );
+    } catch (err) {
+      flash("error", await extractDownloadError(err, "Could not build the ZIP archive."));
+    } finally {
+      setZipping(false);
     }
   };
 
@@ -438,14 +477,16 @@ export default function CertificatesPage() {
       <StudioHeroBanner
         eyebrow="Credentials Registry"
         title="Certificates"
-        subtitle="Issue verifiable completion credentials with public QR verification, printable HTML views, and templates."
+        subtitle="Issue verifiable completion credentials, design image-based A4 templates, and download single PDFs or organized ZIP archives."
         icon={Award}
         actions={
           <>
             {tab === "templates" && canCreate && (
-              <Button size="sm" onClick={() => setTplOpen(true)} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
-                <Plus className="size-4" />
-                New Template
+              <Button asChild size="sm" className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
+                <Link href="/certificates/templates/new">
+                  <Plus className="size-4" />
+                  New Template
+                </Link>
               </Button>
             )}
             {tab === "issued" && canIssue && (
@@ -512,9 +553,64 @@ export default function CertificatesPage() {
               </Select>
             </div>
 
+            {selectedIds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#6a2ff0]/20 bg-[#6a2ff0]/[0.045] px-5 py-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Badge variant="violet" className="tabular-nums">
+                    {selectedIds.length} selected
+                  </Badge>
+                  <span className="hidden text-muted-foreground sm:inline">
+                    Server-rendered A4 PDFs bundled into one ZIP with organized folders
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => setSelectedIds([])}
+                  >
+                    Clear selection
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={folderBy} onValueChange={setFolderBy}>
+                    <SelectTrigger className="h-8 w-[238px] text-xs">
+                      <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="student_course">By student → course folder</SelectItem>
+                      <SelectItem value="student">By student folder only</SelectItem>
+                      <SelectItem value="course">By course folder only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    size="sm"
+                    className="h-8 bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
+                    onClick={downloadZip}
+                    disabled={zipping}
+                  >
+                    {zipping ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <FileDown className="size-3.5" />
+                    )}
+                    {zipping ? "Preparing ZIP..." : `Download ZIP (${selectedIds.length})`}
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10 pr-0">
+                    <Checkbox
+                      checked={allFilteredSelected ? true : someFilteredSelected ? "indeterminate" : false}
+                      onCheckedChange={(checked) => toggleSelectAll(Boolean(checked))}
+                      aria-label="Select all filtered certificates"
+                      disabled={filteredCerts.length === 0}
+                    />
+                  </TableHead>
                   <TableHead>Certificate No</TableHead>
                   <TableHead>Verify Code</TableHead>
                   <TableHead>Student</TableHead>
@@ -526,12 +622,19 @@ export default function CertificatesPage() {
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={7} className="py-10 text-center"><Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" /></TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="py-10 text-center"><Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" /></TableCell></TableRow>
                 ) : filteredCerts.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="py-10 text-center text-[13px] text-muted-foreground">No certificates match your filters.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="py-10 text-center text-[13px] text-muted-foreground">No certificates match your filters.</TableCell></TableRow>
                 ) : (
                   filteredCerts.map((cert) => (
-                    <TableRow key={cert.id}>
+                    <TableRow key={cert.id} data-state={selectedIdSet.has(cert.id) ? "selected" : undefined}>
+                      <TableCell className="w-10 pr-0">
+                        <Checkbox
+                          checked={selectedIdSet.has(cert.id)}
+                          onCheckedChange={(checked) => toggleSelectCert(cert.id, Boolean(checked))}
+                          aria-label={`Select certificate ${cert.certificate_no}`}
+                        />
+                      </TableCell>
                       <TableCell className="font-mono text-xs tabular-nums">
                         <Link
                           href={`/certificates/${cert.id}`}
@@ -560,6 +663,20 @@ export default function CertificatesPage() {
                           <Button size="icon" variant="ghost" className="size-8" asChild title="View certificate details">
                             <Link href={`/certificates/${cert.id}`}><Eye className="size-3.5" /></Link>
                           </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            title="Download A4 PDF"
+                            onClick={() => downloadPdf(cert)}
+                            disabled={downloadingId === cert.id}
+                          >
+                            {downloadingId === cert.id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <FileDown className="size-3.5" />
+                            )}
+                          </Button>
                           <Button size="icon" variant="ghost" className="size-8" asChild title="Public verify page">
                             <Link href={`/verify/${cert.code}`} target="_blank"><ExternalLink className="size-3.5" /></Link>
                           </Button>
@@ -581,43 +698,175 @@ export default function CertificatesPage() {
           </StudioSection>
         </TabsContent>
 
-        <TabsContent value="templates">
+        <TabsContent value="templates" className="flex flex-col gap-4">
+          <div
+            style={{ "--i": 1 }}
+            className={cn(
+              studioMotion.in,
+              "flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-muted/25 px-4 py-3 text-xs text-muted-foreground",
+            )}
+          >
+            <StudioIconTile icon={LayoutTemplate} tone="violet" size="sm" />
+            <span className="min-w-0 flex-1 leading-relaxed">
+              <strong className="font-semibold text-foreground">How templates work:</strong>{" "}
+              upload an A4 background image (or keep the default frame), drag variables like
+              student name, student code, course, certificate no, issued date and QR code into
+              place, then choose the template when issuing. Every single PDF and bulk ZIP is
+              rendered on the server from this layout.
+            </span>
+            {canCreate && (
+              <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+                <Link href="/certificates/templates/new">
+                  <Plus className="size-3.5" />
+                  Design Template
+                </Link>
+              </Button>
+            )}
+          </div>
+
           {templates.length === 0 ? (
             <StudioSection index={2} className="py-12 text-center">
               <div className="flex flex-col items-center gap-2.5">
                 <StudioIconTile icon={FileText} tone="slate" size="lg" />
                 <p className="text-[14px] font-semibold">No certificate templates yet</p>
-                <p className="max-w-sm text-[13px] text-muted-foreground">Create branded signer templates for diplomas, short courses, and awards.</p>
+                <p className="max-w-md text-[13px] text-muted-foreground">
+                  Design a branded A4 certificate: upload a background image, place variable
+                  fields and a QR code, and download certificates as server-rendered PDFs.
+                </p>
+                {canCreate && (
+                  <Button asChild size="sm" className="mt-1 h-9 bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
+                    <Link href="/certificates/templates/new">
+                      <Plus className="size-4" />
+                      Design your first template
+                    </Link>
+                  </Button>
+                )}
               </div>
             </StudioSection>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {templates.map((t, idx) => (
-                <div
-                  key={t.id}
-                  style={{ "--i": Math.min(idx + 1, 9) }}
-                  className={cn(studioMotion.in, studioMotion.card, "flex flex-col gap-3 rounded-2xl border border-border bg-card p-5")}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <StudioIconTile icon={FileText} tone="blue" size="sm" />
-                      <div>
-                        <div className="text-[14px] font-semibold">{t.name}</div>
-                        <div className="text-xs text-muted-foreground">Certificate layout</div>
+              {templates.map((t, idx) => {
+                const summary = summarizeTemplateLayout(t);
+                return (
+                  <div
+                    key={t.id}
+                    style={{ "--i": Math.min(idx + 1, 9) }}
+                    className={cn(
+                      studioMotion.in,
+                      studioMotion.card,
+                      "flex flex-col overflow-hidden rounded-2xl border border-border bg-card",
+                    )}
+                  >
+                    <div className="relative aspect-[297/180] w-full overflow-hidden border-b border-border bg-slate-100">
+                      {t.background_url ? (
+                        // biome-ignore lint/performance/noImgElement: uploaded template preview served from the API origin
+                        <img
+                          src={resolveUploadUrl(t.background_url)}
+                          alt={`${t.name} background preview`}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center bg-white p-4">
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 border-[3px] border-double border-emerald-700/45 bg-[radial-gradient(circle_at_top_left,rgba(4,120,87,0.10),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(202,138,4,0.12),transparent_50%)] text-center">
+                            <Award className="size-6 text-emerald-700/75" />
+                            <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-700/85">
+                              Certificate of Completion
+                            </span>
+                            <span className="font-serif text-sm font-semibold text-slate-800">
+                              Student Name
+                            </span>
+                            <span className="text-[10px] text-slate-500">Course Name</span>
+                          </div>
+                        </div>
+                      )}
+                      <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="violet"
+                          className="border border-white/40 bg-white/90 text-[10px] text-slate-800 backdrop-blur-sm dark:bg-slate-900/85 dark:text-slate-100"
+                        >
+                          {summary.orientation === "portrait" ? "A4 Portrait" : "A4 Landscape"}
+                        </Badge>
+                        {summary.hasBackground ? (
+                          <Badge variant="success" className="border border-white/40 bg-white/90 text-[10px] backdrop-blur-sm">
+                            Image background
+                          </Badge>
+                        ) : (
+                          <Badge variant="slate" className="border border-white/40 bg-white/90 text-[10px] backdrop-blur-sm">
+                            Default frame
+                          </Badge>
+                        )}
+                        {summary.hasBorder && (
+                          <Badge variant="info" className="border border-white/40 bg-white/90 text-[10px] backdrop-blur-sm">
+                            Border image
+                          </Badge>
+                        )}
+                      </div>
+                      {canCreate && (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="absolute right-3 top-3 h-7 bg-white/90 px-2.5 text-[11px] text-slate-900 shadow-sm backdrop-blur-sm hover:bg-white dark:bg-slate-900/85 dark:text-white dark:hover:bg-slate-900"
+                        >
+                          <Link href={`/certificates/templates/${t.id}`}>
+                            <Pencil className="size-3" />
+                            Edit
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-1 flex-col gap-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-[14px] font-semibold">{t.name}</div>
+                          <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                            Issuer: {t.issuer_name || "Default"} · {t.issuer_title || "—"}
+                          </div>
+                        </div>
+                        {canDelete && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 shrink-0 text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                            title="Delete template"
+                            onClick={() => deleteTemplate(t.id)}
+                          >
+                            <Trash2 className="size-3.5" />
+                            <span className="sr-only">Delete template</span>
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="mt-auto flex flex-wrap items-center gap-1.5">
+                        <Badge variant="secondary" className="tabular-nums">
+                          {summary.fieldCount} variable{summary.fieldCount === 1 ? "" : "s"}
+                        </Badge>
+                        {summary.hasQr && (
+                          <Badge variant="outline" className="gap-1">
+                            <QrCode className="size-3" /> QR verify
+                          </Badge>
+                        )}
+                        <Badge variant="outline" className="tabular-nums">
+                          {summary.orientation === "portrait" ? "210 × 297 mm" : "297 × 210 mm"}
+                        </Badge>
+                        {canCreate && (
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="ml-auto h-7 text-[11px]"
+                          >
+                            <Link href={`/certificates/templates/${t.id}`}>
+                              <Pencil className="size-3" />
+                              Customize
+                            </Link>
+                          </Button>
+                        )}
                       </div>
                     </div>
-                    {canDelete && (
-                      <Button size="icon" variant="ghost" className="size-8" onClick={() => deleteTemplate(t.id)}>
-                        <Trash2 className="size-3.5 text-red-500" />
-                      </Button>
-                    )}
                   </div>
-                  <div className="rounded-xl bg-muted/35 p-3 text-xs text-muted-foreground">
-                    <div><strong className="text-foreground">Issuer:</strong> {t.issuer_name || "Default"}</div>
-                    <div><strong className="text-foreground">Title:</strong> {t.issuer_title || "—"}</div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </TabsContent>
@@ -1227,54 +1476,6 @@ export default function CertificatesPage() {
               </DialogFooter>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Template Modal */}
-      <Dialog open={tplOpen} onOpenChange={setTplOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl [&>[data-slot=dialog-close]]:text-white/75 [&>[data-slot=dialog-close]]:hover:bg-white/10 [&>[data-slot=dialog-close]]:hover:text-white">
-          <div className={cn(studioMotion.hero, "shrink-0")}>
-            {["#6a2ff0", "#ef2fb8", "#ff8a1a"].map((color, i) => (
-              <span key={color} aria-hidden="true" className={studioMotion.slat} style={{ "--slat": color, "--i": i }} />
-            ))}
-            <DialogHeader className="relative p-5 text-left">
-              <div className="flex items-center gap-3.5 pr-8">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 backdrop-blur-sm">
-                  <FileText className="size-5" strokeWidth={1.85} aria-hidden="true" />
-                </span>
-                <div>
-                  <DialogTitle className="text-lg font-semibold text-white">Create Certificate Template</DialogTitle>
-                  <DialogDescription className="text-[13px] text-[#cbc6df]">Configure template name and authorized signatory details.</DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
-          </div>
-          <div className={cn(studioMotion.triLine, "shrink-0")} />
-          <form onSubmit={createTemplate} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={tplNameId} className="text-[13px]">Template Name *</Label>
-                <Input id={tplNameId} required placeholder="e.g. Diploma Certificate" value={tplName} onChange={(e) => setTplName(e.target.value)} />
-              </div>
-              <div className="grid grid-cols-2 items-end gap-3">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <Label htmlFor={issuerNameId} className="whitespace-nowrap text-[13px]">Issuer Name</Label>
-                  <Input id={issuerNameId} placeholder="Dr. A. Perera" value={issuerName} onChange={(e) => setIssuerName(e.target.value)} />
-                </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <Label htmlFor={issuerTitleId} className="whitespace-nowrap text-[13px]">Issuer Title</Label>
-                  <Input id={issuerTitleId} placeholder="Director" value={issuerTitle} onChange={(e) => setIssuerTitle(e.target.value)} />
-                </div>
-              </div>
-            </div>
-            <DialogFooter className="shrink-0 border-t border-border bg-card px-6 py-4">
-              <Button type="button" variant="outline" onClick={() => setTplOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={savingTpl}>
-                {savingTpl && <Loader2 className="size-4 animate-spin" />}
-                Save Template
-              </Button>
-            </DialogFooter>
-          </form>
         </DialogContent>
       </Dialog>
     </div>

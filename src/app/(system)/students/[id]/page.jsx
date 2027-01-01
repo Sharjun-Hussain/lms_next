@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   ExternalLink,
   Eye,
+  FileDown,
   FilePlus2,
   GraduationCap,
   IdCard,
@@ -91,6 +92,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
+import {
+  downloadCertificatePdf,
+  extractDownloadError,
+} from "@/lib/certificateDownloads";
 
 const STATUS_BADGE = {
   applying: "violet",
@@ -162,6 +167,7 @@ export default function StudentDetailPage() {
   // Issue certificate quick form
   const [certCourseId, setCertCourseId] = useState("");
   const [issuingCert, setIssuingCert] = useState(false);
+  const [downloadingCertId, setDownloadingCertId] = useState("");
 
   // Expandable invoice payments
   const [expandedInvId, setExpandedInvId] = useState(null);
@@ -369,6 +375,21 @@ export default function StudentDetailPage() {
       await loadAll();
     } catch (err) {
       flash("error", err.response?.data?.message || "Could not void certificate.");
+    }
+  };
+
+  const downloadCertificate = async (cert) => {
+    setDownloadingCertId(cert.id);
+    try {
+      const filename = await downloadCertificatePdf(cert, auth());
+      flash("success", `Downloaded ${filename}.`);
+    } catch (err) {
+      flash(
+        "error",
+        await extractDownloadError(err, "Could not download certificate PDF."),
+      );
+    } finally {
+      setDownloadingCertId("");
     }
   };
 
@@ -1251,6 +1272,20 @@ export default function StudentDetailPage() {
                             <Link href={`/certificates/${cert.id}`}>
                               <Eye className="size-3.5" />
                             </Link>
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            title="Download A4 PDF"
+                            onClick={() => downloadCertificate(cert)}
+                            disabled={downloadingCertId === cert.id}
+                          >
+                            {downloadingCertId === cert.id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <FileDown className="size-3.5" />
+                            )}
                           </Button>
                           <Button
                             size="icon"
