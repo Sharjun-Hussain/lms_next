@@ -1,17 +1,24 @@
 "use client";
 
 import {
+  AlertTriangle,
   Award,
   Ban,
+  BookOpen,
+  Check,
+  CheckCircle2,
   Download,
   ExternalLink,
   FileText,
+  GraduationCap,
   Loader2,
   Plus,
   Printer,
+  RotateCcw,
   Search,
   ShieldCheck,
   Trash2,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -28,6 +35,7 @@ import {
 import { AccessDenied } from "@/components/general/access-denied";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -95,11 +103,18 @@ export default function CertificatesPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [courseFilter, setCourseFilter] = useState("all");
 
-  // Issue modal
+  // Issue modal (single + bulk, student-wise or course-wise)
   const [issueOpen, setIssueOpen] = useState(false);
+  const [issueMode, setIssueMode] = useState("student"); // student | course
   const [issueStudentId, setIssueStudentId] = useState("");
   const [issueCourseId, setIssueCourseId] = useState("");
+  const [issueCourseIds, setIssueCourseIds] = useState([]);
+  const [issueStudentIds, setIssueStudentIds] = useState([]);
   const [issueTemplateId, setIssueTemplateId] = useState("none");
+  const [issueIssuedOn, setIssueIssuedOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [issueStudentQuery, setIssueStudentQuery] = useState("");
+  const [issueCourseQuery, setIssueCourseQuery] = useState("");
+  const [issueResults, setIssueResults] = useState(null);
   const [issuing, setIssuing] = useState(false);
 
   // Template modal
@@ -115,25 +130,39 @@ export default function CertificatesPage() {
     else toast.success(text);
   }, []);
 
+  const fetchAllStudents = useCallback(async () => {
+    const collected = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const res = await api.get(`/students?page=${page}&size=100&sort=name_asc`, auth());
+      const payload = res.data?.data || {};
+      collected.push(...(payload.data || []));
+      totalPages = Math.max(1, Number(payload.pagination?.pages || 1));
+      page += 1;
+    } while (page <= totalPages && page <= 10);
+    return collected;
+  }, [auth]);
+
   const loadAll = useCallback(async () => {
     if (!token || !canView) return;
     try {
-      const [cRes, tRes, sRes, coRes] = await Promise.all([
+      const [cRes, tRes, studentRows, coRes] = await Promise.all([
         api.get("/certificates?size=100", auth()),
         api.get("/certificates/templates", auth()),
-        api.get("/students?size=100", auth()).catch(() => ({ data: { data: { data: [] } } })),
+        fetchAllStudents().catch(() => []),
         api.get("/courses", auth()).catch(() => ({ data: { data: { data: [] } } })),
       ]);
       setCerts(cRes.data?.data?.data || []);
       setTemplates(tRes.data?.data?.data || []);
-      setStudents(sRes.data?.data?.data || []);
+      setStudents(studentRows || []);
       setCourses(coRes.data?.data?.data || []);
     } catch (err) {
       flash("error", err.response?.data?.message || "Could not load certificates.");
     } finally {
       setLoading(false);
     }
-  }, [token, canView, auth, flash]);
+  }, [token, canView, auth, flash, fetchAllStudents]);
 
   useEffect(() => {
     loadAll();
@@ -156,28 +185,150 @@ export default function CertificatesPage() {
     });
   }, [certs, search, statusFilter, courseFilter]);
 
+  const issuedPairKeys = useMemo(() => {
+    const keys = new Set();
+    for (const cert of certs) {
+      if (!cert.voided_at && cert.student_id && cert.course_id) {
+        keys.add(`${cert.student_id}:${cert.course_id}`);
+      }
+    }
+    return keys;
+  }, [certs]);
+
+  const studentById = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+  const courseById = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
+
+  const studentSearchResults = useMemo(() => {
+    const q = issueStudentQuery.trim().toLowerCase();
+    return [...students]
+      .filter((s) => !q || `${s.full_name || ""} ${s.enrollment_no || ""} ${s.email || ""} ${s.phone || ""}`.toLowerCase().includes(q))
+      .sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || "")));
+  }, [students, issueStudentQuery]);
+
+  const courseSearchResults = useMemo(() => {
+    const q = issueCourseQuery.trim().toLowerCase();
+    return [...courses]
+      .filter((c) => !q || `${c.name || ""} ${c.code || ""}`.toLowerCase().includes(q))
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  }, [courses, issueCourseQuery]);
+
+  const eligibleCourseIdsForStudent = useMemo(() => {
+    if (!issueStudentId) return [];
+    return courseSearchResults
+      .filter((c) => !issuedPairKeys.has(`${issueStudentId}:${c.id}`))
+      .map((c) => c.id);
+  }, [courseSearchResults, issueStudentId, issuedPairKeys]);
+
+  const eligibleStudentIdsForCourse = useMemo(() => {
+    if (!issueCourseId) return [];
+    return studentSearchResults
+      .filter((s) => !issuedPairKeys.has(`${s.id}:${issueCourseId}`))
+      .map((s) => s.id);
+  }, [studentSearchResults, issueCourseId, issuedPairKeys]);
+
+  const issueTargets = useMemo(() => {
+    const targetStudents = issueMode === "student"
+      ? (issueStudentId ? [issueStudentId] : [])
+      : issueStudentIds;
+    const targetCourses = issueMode === "student"
+      ? issueCourseIds
+      : (issueCourseId ? [issueCourseId] : []);
+    const pairs = [];
+    for (const studentId of targetStudents) {
+      for (const courseId of targetCourses) {
+        if (!issuedPairKeys.has(`${studentId}:${courseId}`)) {
+          pairs.push({ student_id: studentId, course_id: courseId });
+        }
+      }
+    }
+    const selectedCount = targetStudents.length * targetCourses.length;
+    return { pairs, selectedCount, skippedCount: selectedCount - pairs.length };
+  }, [issueMode, issueStudentId, issueStudentIds, issueCourseId, issueCourseIds, issuedPairKeys]);
+
+  const toggleCourseId = (courseId) => {
+    if (!issueStudentId || issuedPairKeys.has(`${issueStudentId}:${courseId}`)) return;
+    setIssueCourseIds((prev) =>
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId],
+    );
+  };
+
+  const toggleStudentId = (studentId) => {
+    if (!issueCourseId || issuedPairKeys.has(`${studentId}:${issueCourseId}`)) return;
+    setIssueStudentIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId],
+    );
+  };
+
+  const resetIssueForm = useCallback((mode = "student") => {
+    setIssueMode(mode);
+    setIssueStudentId("");
+    setIssueCourseId("");
+    setIssueCourseIds([]);
+    setIssueStudentIds([]);
+    setIssueTemplateId("none");
+    setIssueIssuedOn(new Date().toISOString().slice(0, 10));
+    setIssueStudentQuery("");
+    setIssueCourseQuery("");
+    setIssueResults(null);
+  }, []);
+
+  const openIssueModal = () => {
+    resetIssueForm("student");
+    setIssueOpen(true);
+  };
+
+  const changeIssueMode = (mode) => {
+    if (mode === issueMode) return;
+    resetIssueForm(mode);
+  };
+
+  const issueMore = () => {
+    setIssueStudentId("");
+    setIssueCourseId("");
+    setIssueCourseIds([]);
+    setIssueStudentIds([]);
+    setIssueStudentQuery("");
+    setIssueCourseQuery("");
+    setIssueResults(null);
+  };
+
   const issueCert = async (e) => {
     e.preventDefault();
-    if (!issueStudentId || !issueCourseId) return;
+    const pairs = issueTargets.pairs;
+    if (pairs.length === 0) return;
     setIssuing(true);
     try {
-      await api.post(
-        "/certificates/issue",
+      const res = await api.post(
+        "/certificates/issue-bulk",
         {
-          student_id: issueStudentId,
-          course_id: issueCourseId,
+          student_ids: [...new Set(pairs.map((p) => p.student_id))],
+          course_ids: [...new Set(pairs.map((p) => p.course_id))],
           template_id: issueTemplateId === "none" ? null : issueTemplateId,
+          issued_on: issueIssuedOn || undefined,
         },
         auth(),
       );
-      flash("success", "Certificate issued.");
-      setIssueOpen(false);
-      setIssueStudentId("");
-      setIssueCourseId("");
-      setIssueTemplateId("none");
+      const summary = res.data?.data || {
+        total: pairs.length,
+        issued: 0,
+        skipped: 0,
+        failed: 0,
+        results: [],
+      };
+      setIssueResults(summary);
+      if (summary.failed > 0 && summary.issued === 0) {
+        flash("error", `${summary.failed} certificate(s) failed${summary.skipped ? ` · ${summary.skipped} already issued` : ""}.`);
+      } else if (summary.issued > 0) {
+        flash(
+          "success",
+          `${summary.issued} certificate${summary.issued === 1 ? "" : "s"} issued${summary.skipped ? ` · ${summary.skipped} already existed` : ""}.`,
+        );
+      } else {
+        flash("success", "No new certificates issued — selected certificates already exist.");
+      }
       await loadAll();
     } catch (err) {
-      flash("error", err.response?.data?.message || "Could not issue certificate.");
+      flash("error", err.response?.data?.message || "Could not issue certificates.");
     } finally {
       setIssuing(false);
     }
@@ -297,9 +448,9 @@ export default function CertificatesPage() {
               </Button>
             )}
             {tab === "issued" && canIssue && (
-              <Button size="sm" onClick={() => setIssueOpen(true)} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
+              <Button size="sm" onClick={openIssueModal} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
                 <Award className="size-4" />
-                Issue Certificate
+                Issue Certificates
               </Button>
             )}
           </>
@@ -461,9 +612,9 @@ export default function CertificatesPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Issue Certificate Modal */}
+      {/* Issue Certificates Modal */}
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl [&>[data-slot=dialog-close]]:text-white/75 [&>[data-slot=dialog-close]]:hover:bg-white/10 [&>[data-slot=dialog-close]]:hover:text-white">
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl [&>[data-slot=dialog-close]]:text-white/75 [&>[data-slot=dialog-close]]:hover:bg-white/10 [&>[data-slot=dialog-close]]:hover:text-white">
           <div className={cn(studioMotion.hero, "shrink-0")}>
             {["#6a2ff0", "#ef2fb8", "#ff8a1a"].map((color, i) => (
               <span key={color} aria-hidden="true" className={studioMotion.slat} style={{ "--slat": color, "--i": i }} />
@@ -474,58 +625,457 @@ export default function CertificatesPage() {
                   <Award className="size-5" strokeWidth={1.85} aria-hidden="true" />
                 </span>
                 <div>
-                  <DialogTitle className="text-lg font-semibold text-white">Issue Certificate</DialogTitle>
-                  <DialogDescription className="text-[13px] text-[#cbc6df]">Mint a verifiable completion certificate with unique QR code.</DialogDescription>
+                  <DialogTitle className="text-lg font-semibold text-white">
+                    {issueResults ? "Issuance Summary" : "Issue Certificates"}
+                  </DialogTitle>
+                  <DialogDescription className="text-[13px] text-[#cbc6df]">
+                    {issueResults
+                      ? "Review the outcome of this issuance batch."
+                      : "Issue verifiable certificates to one or many students by student or by course."}
+                  </DialogDescription>
                 </div>
               </div>
             </DialogHeader>
           </div>
           <div className={cn(studioMotion.triLine, "shrink-0")} />
-          <form onSubmit={issueCert} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Student *</Label>
-                <Select value={issueStudentId} onValueChange={setIssueStudentId}>
-                  <SelectTrigger><SelectValue placeholder="Pick student" /></SelectTrigger>
-                  <SelectContent>
-                    {students.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>{s.full_name} ({s.enrollment_no})</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+
+          {issueResults ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className={cn(studioMotion.in, "rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3")} style={{ "--i": 1 }}>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="size-3.5" /> Issued
+                    </div>
+                    <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{issueResults.issued}</div>
+                  </div>
+                  <div className={cn(studioMotion.in, "rounded-xl border border-amber-500/25 bg-amber-500/5 p-3")} style={{ "--i": 2 }}>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                      <RotateCcw className="size-3.5" /> Already issued
+                    </div>
+                    <div className="mt-1 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{issueResults.skipped}</div>
+                  </div>
+                  <div className={cn(studioMotion.in, "rounded-xl border border-red-500/25 bg-red-500/5 p-3")} style={{ "--i": 3 }}>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
+                      <AlertTriangle className="size-3.5" /> Failed
+                    </div>
+                    <div className="mt-1 text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">{issueResults.failed}</div>
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Results</span>
+                    <Badge variant="slate" className="tabular-nums">{issueResults.total} total</Badge>
+                  </div>
+                  <div className="max-h-72 divide-y divide-border overflow-y-auto">
+                    {(issueResults.results || []).length === 0 ? (
+                      <div className="px-4 py-8 text-center text-[13px] text-muted-foreground">No results returned for this batch.</div>
+                    ) : (
+                      (issueResults.results || []).map((row, idx) => {
+                        const student = studentById.get(row.student_id);
+                        const course = courseById.get(row.course_id);
+                        return (
+                          <div
+                            key={`${row.student_id}:${row.course_id}:${idx}`}
+                            className={cn(studioMotion.in, "flex items-start justify-between gap-3 px-4 py-2.5")}
+                            style={{ "--i": Math.min(idx + 1, 9) }}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-[13px] font-semibold">
+                                {student?.full_name || "Unknown student"}
+                                <span className="font-normal text-muted-foreground"> · {course?.name || "Unknown course"}</span>
+                              </div>
+                              <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                                {row.status === "failed"
+                                  ? (row.reason || "Issuance failed")
+                                  : row.certificate_no
+                                    ? `Cert no ${row.certificate_no} · Code ${row.code || "—"}`
+                                    : "Certificate already exists"}
+                              </div>
+                            </div>
+                            <Badge
+                              variant={row.status === "issued" ? "success" : row.status === "failed" ? "destructive" : "warning"}
+                              className="shrink-0"
+                            >
+                              {row.status === "issued" ? "Issued" : row.status === "failed" ? "Failed" : "Already issued"}
+                            </Badge>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Course *</Label>
-                <Select value={issueCourseId} onValueChange={setIssueCourseId}>
-                  <SelectTrigger><SelectValue placeholder="Pick course" /></SelectTrigger>
-                  <SelectContent>
-                    {courses.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[13px]">Template (optional)</Label>
-                <Select value={issueTemplateId} onValueChange={setIssueTemplateId}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Default template</SelectItem>
-                    {templates.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <DialogFooter className="shrink-0 border-t border-border bg-card px-6 py-4">
+                <Button type="button" variant="outline" onClick={() => setIssueOpen(false)}>Close</Button>
+                <Button type="button" onClick={issueMore} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
+                  <RotateCcw className="size-4" />
+                  Issue More
+                </Button>
+              </DialogFooter>
             </div>
-            <DialogFooter className="shrink-0 border-t border-border bg-card px-6 py-4">
-              <Button type="button" variant="outline" onClick={() => setIssueOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={issuing || !issueStudentId || !issueCourseId}>
-                {issuing && <Loader2 className="size-4 animate-spin" />}
-                Issue Certificate
-              </Button>
-            </DialogFooter>
-          </form>
+          ) : (
+            <form onSubmit={issueCert} className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+                {/* Mode switch */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => changeIssueMode("student")}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl border p-3 text-left transition-all",
+                      issueMode === "student"
+                        ? "border-[#6a2ff0] bg-[#6a2ff0]/8 ring-2 ring-[#6a2ff0]/20"
+                        : "border-border bg-card hover:border-[#6a2ff0]/40 hover:bg-muted/40",
+                    )}
+                  >
+                    <span className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      issueMode === "student" ? "bg-[#6a2ff0] text-white" : "bg-muted text-muted-foreground",
+                    )}>
+                      <GraduationCap className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-semibold">By Student</span>
+                      <span className="block truncate text-xs text-muted-foreground">One student, many courses</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeIssueMode("course")}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl border p-3 text-left transition-all",
+                      issueMode === "course"
+                        ? "border-[#6a2ff0] bg-[#6a2ff0]/8 ring-2 ring-[#6a2ff0]/20"
+                        : "border-border bg-card hover:border-[#6a2ff0]/40 hover:bg-muted/40",
+                    )}
+                  >
+                    <span className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      issueMode === "course" ? "bg-[#6a2ff0] text-white" : "bg-muted text-muted-foreground",
+                    )}>
+                      <BookOpen className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-semibold">By Course</span>
+                      <span className="block truncate text-xs text-muted-foreground">One course, many students</span>
+                    </span>
+                  </button>
+                </div>
+
+                {issueMode === "student" ? (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {/* Single student selector */}
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <Label className="text-[13px]">1. Select Student *</Label>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          className="h-9 pl-8 text-[13px]"
+                          placeholder="Search name, enrollment no, email..."
+                          value={issueStudentQuery}
+                          onChange={(e) => setIssueStudentQuery(e.target.value)}
+                        />
+                      </div>
+                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                        {studentSearchResults.length === 0 ? (
+                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No students match your search.</div>
+                        ) : (
+                          studentSearchResults.map((s) => {
+                            const active = issueStudentId === s.id;
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                onClick={() => {
+                                  setIssueStudentId(active ? "" : s.id);
+                                  setIssueCourseIds([]);
+                                }}
+                                className={cn(
+                                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors",
+                                  active ? "bg-[#6a2ff0]/10 text-[#6a2ff0]" : "hover:bg-muted/60",
+                                )}
+                              >
+                                <span className={cn(
+                                  "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                                  active ? "border-[#6a2ff0] bg-[#6a2ff0] text-white" : "border-muted-foreground/40",
+                                )}>
+                                  {active && <Check className="size-3" />}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[13px] font-medium">{s.full_name}</span>
+                                  <span className="block truncate text-[11px] text-muted-foreground">
+                                    {s.enrollment_no}{s.email ? ` · ${s.email}` : ""}
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Multi course checklist */}
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="whitespace-nowrap text-[13px]">2. Select Courses *</Label>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[11px]"
+                            disabled={!issueStudentId || eligibleCourseIdsForStudent.length === 0}
+                            onClick={() => setIssueCourseIds(eligibleCourseIdsForStudent)}
+                          >
+                            <Check className="size-3" /> Select all
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[11px]"
+                            disabled={issueCourseIds.length === 0}
+                            onClick={() => setIssueCourseIds([])}
+                          >
+                            Clear
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          className="h-9 pl-8 text-[13px]"
+                          placeholder="Search course name or code..."
+                          value={issueCourseQuery}
+                          onChange={(e) => setIssueCourseQuery(e.target.value)}
+                        />
+                      </div>
+                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                        {!issueStudentId ? (
+                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">Select a student first to choose courses.</div>
+                        ) : courseSearchResults.length === 0 ? (
+                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No courses match your search.</div>
+                        ) : (
+                          courseSearchResults.map((c) => {
+                            const already = issuedPairKeys.has(`${issueStudentId}:${c.id}`);
+                            const checked = issueCourseIds.includes(c.id);
+                            return (
+                              <div
+                                key={c.id}
+                                className={cn(
+                                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors",
+                                  already ? "cursor-not-allowed opacity-60" : "hover:bg-muted/60",
+                                )}
+                              >
+                                <Checkbox
+                                  checked={already || checked}
+                                  disabled={already}
+                                  onCheckedChange={() => toggleCourseId(c.id)}
+                                  aria-label={`Select ${c.name}`}
+                                />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-[13px] font-medium">{c.name}</span>
+                                  <span className="block truncate text-[11px] text-muted-foreground">{c.code}</span>
+                                </span>
+                                {already && <Badge variant="secondary" className="shrink-0 text-[10px]">Issued</Badge>}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {/* Single course selector */}
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <Label className="text-[13px]">1. Select Course *</Label>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          className="h-9 pl-8 text-[13px]"
+                          placeholder="Search course name or code..."
+                          value={issueCourseQuery}
+                          onChange={(e) => setIssueCourseQuery(e.target.value)}
+                        />
+                      </div>
+                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                        {courseSearchResults.length === 0 ? (
+                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No courses match your search.</div>
+                        ) : (
+                          courseSearchResults.map((c) => {
+                            const active = issueCourseId === c.id;
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => {
+                                  setIssueCourseId(active ? "" : c.id);
+                                  setIssueStudentIds([]);
+                                }}
+                                className={cn(
+                                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors",
+                                  active ? "bg-[#6a2ff0]/10 text-[#6a2ff0]" : "hover:bg-muted/60",
+                                )}
+                              >
+                                <span className={cn(
+                                  "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                                  active ? "border-[#6a2ff0] bg-[#6a2ff0] text-white" : "border-muted-foreground/40",
+                                )}>
+                                  {active && <Check className="size-3" />}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[13px] font-medium">{c.name}</span>
+                                  <span className="block truncate text-[11px] text-muted-foreground">{c.code}</span>
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Multi student checklist */}
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="flex items-center gap-1.5 whitespace-nowrap text-[13px]">
+                          <Users className="size-3.5 text-muted-foreground" /> 2. Select Students *
+                        </Label>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[11px]"
+                            disabled={!issueCourseId || eligibleStudentIdsForCourse.length === 0}
+                            onClick={() => setIssueStudentIds(eligibleStudentIdsForCourse)}
+                          >
+                            <Check className="size-3" /> Select all
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[11px]"
+                            disabled={issueStudentIds.length === 0}
+                            onClick={() => setIssueStudentIds([])}
+                          >
+                            Clear
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          className="h-9 pl-8 text-[13px]"
+                          placeholder="Search name, enrollment no, email..."
+                          value={issueStudentQuery}
+                          onChange={(e) => setIssueStudentQuery(e.target.value)}
+                        />
+                      </div>
+                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                        {!issueCourseId ? (
+                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">Select a course first to choose students.</div>
+                        ) : studentSearchResults.length === 0 ? (
+                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No students match your search.</div>
+                        ) : (
+                          studentSearchResults.map((s) => {
+                            const already = issuedPairKeys.has(`${s.id}:${issueCourseId}`);
+                            const checked = issueStudentIds.includes(s.id);
+                            return (
+                              <div
+                                key={s.id}
+                                className={cn(
+                                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors",
+                                  already ? "cursor-not-allowed opacity-60" : "hover:bg-muted/60",
+                                )}
+                              >
+                                <Checkbox
+                                  checked={already || checked}
+                                  disabled={already}
+                                  onCheckedChange={() => toggleStudentId(s.id)}
+                                  aria-label={`Select ${s.full_name}`}
+                                />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-[13px] font-medium">{s.full_name}</span>
+                                  <span className="block truncate text-[11px] text-muted-foreground">
+                                    {s.enrollment_no}{s.email ? ` · ${s.email}` : ""}
+                                  </span>
+                                </span>
+                                {already && <Badge variant="secondary" className="shrink-0 text-[10px]">Issued</Badge>}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Template + date */}
+                <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label className="whitespace-nowrap text-[13px]">Template (optional)</Label>
+                    <Select value={issueTemplateId} onValueChange={setIssueTemplateId}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Default template</SelectItem>
+                        {templates.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label className="whitespace-nowrap text-[13px]">Issue Date</Label>
+                    <Input
+                      type="date"
+                      className="h-9 text-[13px] tabular-nums"
+                      value={issueIssuedOn}
+                      onChange={(e) => setIssueIssuedOn(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* Summary strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <Badge variant={issueTargets.pairs.length > 0 ? "violet" : "outline"} className="tabular-nums">
+                      {issueTargets.pairs.length} ready
+                    </Badge>
+                    {issueTargets.skippedCount > 0 && (
+                      <Badge variant="warning" className="tabular-nums">
+                        {issueTargets.skippedCount} already issued
+                      </Badge>
+                    )}
+                    <span>
+                      {issueMode === "student"
+                        ? (issueStudentId ? `For ${studentById.get(issueStudentId)?.full_name || "selected student"}` : "Pick one student")
+                        : (issueCourseId ? `For ${courseById.get(issueCourseId)?.name || "selected course"}` : "Pick one course")}
+                    </span>
+                  </div>
+                  {issueTargets.pairs.length === 0 && (
+                    <span className="text-[11px] text-muted-foreground">Select the required student and at least one course.</span>
+                  )}
+                </div>
+              </div>
+              <DialogFooter className="shrink-0 border-t border-border bg-card px-6 py-4">
+                <Button type="button" variant="outline" onClick={() => setIssueOpen(false)}>Cancel</Button>
+                <Button
+                  type="submit"
+                  disabled={issuing || issueTargets.pairs.length === 0}
+                  className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
+                >
+                  {issuing && <Loader2 className="size-4 animate-spin" />}
+                  {issueTargets.pairs.length > 1
+                    ? `Issue ${issueTargets.pairs.length} Certificates`
+                    : "Issue Certificate"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 
