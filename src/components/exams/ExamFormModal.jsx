@@ -272,7 +272,7 @@ export function ExamFormModal({ open, onOpenChange, exam = null, courses = [], b
               ) : (
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Label htmlFor={quizId} className="whitespace-nowrap text-[13px]">Moodle Quiz ID (optional)</Label>
-                  <Input id={quizId} type="number" min="1" className="font-mono" placeholder="Auto-match or enter ID" value={form.moodle_quiz_id} onChange={(e) => setForm((p) => ({ ...p, moodle_quiz_id: e.target.value }))} />
+                  <Input id={quizId} type="number" min="1" className="font-mono" placeholder="Number after id= in the quiz link" value={form.moodle_quiz_id} onChange={(e) => setForm((p) => ({ ...p, moodle_quiz_id: e.target.value }))} />
                 </div>
               )}
             </div>

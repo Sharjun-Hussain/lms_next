@@ -55,7 +55,11 @@ export default function DashboardPage() {
   }, [token]);
 
   const k = data?.kpis || {};
-  const moodle = data?.moodle_health || {};
+  // The API leaves out sections this person may not see. Until it answers, show all.
+  const has = (key) => !data || k[key] !== undefined;
+  const showActivity = has("leads_total");
+  const showRevenue = has("revenue_collected");
+  const moodle = data?.moodle_health;
   const activities = data?.recent_activities || [];
 
   return (
@@ -67,7 +71,7 @@ export default function DashboardPage() {
         meta={roleLabel}
         icon={LayoutDashboard}
         actions={
-          <Badge
+          moodle && <Badge
             variant="outline"
             className="gap-1.5 border-white/25 bg-white/10 px-3 py-1 text-white backdrop-blur-sm"
           >
@@ -84,7 +88,7 @@ export default function DashboardPage() {
       />
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StudioKpiCard
+        {has("leads_total") && <StudioKpiCard
           index={1}
           label="Leads"
           value={k.leads_total ?? "--"}
@@ -92,8 +96,8 @@ export default function DashboardPage() {
           icon={Megaphone}
           tone="violet"
           href="/leads"
-        />
-        <StudioKpiCard
+        />}
+        {has("students_total") && <StudioKpiCard
           index={2}
           label="Active Students"
           value={k.students_active ?? "--"}
@@ -101,8 +105,8 @@ export default function DashboardPage() {
           icon={Users}
           tone="emerald"
           href="/students"
-        />
-        <StudioKpiCard
+        />}
+        {has("batches_active") && <StudioKpiCard
           index={3}
           label="Active Batches"
           value={k.batches_active ?? "--"}
@@ -110,8 +114,8 @@ export default function DashboardPage() {
           icon={GraduationCap}
           tone="blue"
           href="/academics"
-        />
-        <StudioKpiCard
+        />}
+        {has("exams_this_week") && <StudioKpiCard
           index={4}
           label="Exams This Week"
           value={k.exams_this_week ?? "--"}
@@ -119,8 +123,8 @@ export default function DashboardPage() {
           icon={CalendarDays}
           tone="pink"
           href="/exams"
-        />
-        <StudioKpiCard
+        />}
+        {has("fees_due_amount") && <StudioKpiCard
           index={5}
           label="Fees Due (LKR)"
           value={
@@ -132,8 +136,8 @@ export default function DashboardPage() {
           icon={Receipt}
           tone="orange"
           href="/fees"
-        />
-        <StudioKpiCard
+        />}
+        {has("certificates_issued") && <StudioKpiCard
           index={6}
           label="Certificates Issued"
           value={k.certificates_issued ?? "--"}
@@ -141,17 +145,17 @@ export default function DashboardPage() {
           icon={Award}
           tone="violet"
           href="/certificates"
-        />
+        />}
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <StudioSection
+        {showActivity && <StudioSection
           index={7}
           title="Recent activity"
           description="Latest admissions notes, calls, status changes, and tasks"
           icon={Activity}
           tone="violet"
-          className="lg:col-span-2"
+          className={showRevenue ? "lg:col-span-2" : "lg:col-span-3"}
         >
           {activities.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
@@ -189,9 +193,9 @@ export default function DashboardPage() {
               ))}
             </ul>
           )}
-        </StudioSection>
+        </StudioSection>}
 
-        <StudioSection
+        {showRevenue && <StudioSection
           index={8}
           title="Revenue collected"
           description="Cash, bank transfer, and card payments"
@@ -224,7 +228,7 @@ export default function DashboardPage() {
               </Link>
             </Button>
           </div>
-        </StudioSection>
+        </StudioSection>}
       </div>
     </div>
   );

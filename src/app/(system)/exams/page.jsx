@@ -178,7 +178,7 @@ export default function ExamsPage() {
     try {
       const res = await api.post(`/exams/${id}/sync-grades`, {}, auth());
       const sum = res.data?.data || {};
-      flash("success", `Grade sync finished (${sum.synced ?? sum.updated ?? 0} updated).`);
+      flash("success", `Grade sync finished (${sum.synced ?? sum.updated ?? 0} updated${sum.kept ? `, ${sum.kept} manual or published kept` : ""}).`);
       await loadAll();
     } catch (err) {
       flash("error", err.response?.data?.message || "Grade sync failed.");

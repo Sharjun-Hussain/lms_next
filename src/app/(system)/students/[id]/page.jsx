@@ -53,6 +53,7 @@ import {
   RecordPaymentModal,
 } from "@/components/students/FeeActionsModals";
 import { StudentFormModal } from "@/components/students/StudentFormModal";
+import { WithdrawEnrollmentModal } from "@/components/students/WithdrawEnrollmentModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -170,6 +171,8 @@ export default function StudentDetailPage() {
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [payInvoice, setPayInvoice] = useState(null);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(null);
+  const [retryingId, setRetryingId] = useState(null);
 
   const flash = useCallback((type, text) => {
     setNotice({ type, text });
@@ -310,13 +313,27 @@ export default function StudentDetailPage() {
     }
   };
 
-  const withdrawEnrollment = async (enrollmentId) => {
+  const reportWithdrawal = async (result) => {
+    if (result.moodle_access_remains) {
+      const why = result.moodle_sync?.error || result.moodle_sync?.reason || "unknown reason";
+      flash("error", `Withdrawn, but Moodle access was not removed: ${why}`);
+    } else {
+      const voided = result.invoices_voided ? ` ${result.invoices_voided} invoice(s) voided.` : "";
+      flash("success", `Enrollment withdrawn.${voided}`);
+    }
+    await loadAll();
+  };
+
+  // The withdraw endpoint retries the Moodle removal when it failed earlier.
+  const retryMoodleRemoval = async (enrollmentId) => {
+    setRetryingId(enrollmentId);
     try {
-      await api.patch(`/enrollments/${enrollmentId}/withdraw`, {}, auth());
-      flash("success", "Enrollment withdrawn.");
-      await loadAll();
+      const res = await api.patch(`/enrollments/${enrollmentId}/withdraw`, {}, auth());
+      await reportWithdrawal(res.data?.data || {});
     } catch (err) {
-      flash("error", err.response?.data?.message || "Could not withdraw enrollment.");
+      flash("error", err.response?.data?.message || "Could not remove Moodle access.");
+    } finally {
+      setRetryingId(null);
     }
   };
 
@@ -873,10 +890,22 @@ export default function StudentDetailPage() {
                         </TableCell>
                         <TableCell>
                           <Badge
-                            variant={en.moodle_enrolled_at ? "success" : "outline"}
+                            variant={
+                              !en.moodle_enrolled_at
+                                ? "outline"
+                                : en.status === "withdrawn"
+                                  ? "destructive"
+                                  : "success"
+                            }
                             className="text-[10px]"
                           >
-                            {en.moodle_enrolled_at ? "Synced" : "Pending"}
+                            {en.status === "withdrawn"
+                              ? en.moodle_enrolled_at
+                                ? "Still has access"
+                                : "No access"
+                              : en.moodle_enrolled_at
+                                ? "Synced"
+                                : "Pending"}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -890,9 +919,21 @@ export default function StudentDetailPage() {
                               size="sm"
                               variant="ghost"
                               className="h-7 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/30"
-                              onClick={() => withdrawEnrollment(en.id)}
+                              onClick={() => setWithdrawing(en)}
                             >
                               Withdraw
+                            </Button>
+                          )}
+                          {canUpdateEnrollment && en.status === "withdrawn" && en.moodle_enrolled_at && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              disabled={retryingId === en.id}
+                              onClick={() => retryMoodleRemoval(en.id)}
+                            >
+                              {retryingId === en.id && <Loader2 className="size-3.5 animate-spin" />}
+                              Remove Moodle access
                             </Button>
                           )}
                         </TableCell>
@@ -1379,6 +1420,18 @@ export default function StudentDetailPage() {
           flash(type, text);
           await loadAll();
         }}
+      />
+
+      <WithdrawEnrollmentModal
+        open={Boolean(withdrawing)}
+        onOpenChange={(v) => {
+          if (!v) setWithdrawing(null);
+        }}
+        enrollment={withdrawing}
+        invoices={student.invoices || []}
+        canVoidInvoices={canUpdateFee}
+        token={token}
+        onDone={reportWithdrawal}
       />
 
       <CreateInvoiceModal

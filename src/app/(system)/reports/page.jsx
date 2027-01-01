@@ -53,6 +53,7 @@ export default function ReportsPage() {
   const { hasPermission } = usePermission();
 
   const canView = hasPermission("reports:view");
+  const canViewRevenue = hasPermission("fees:view");
   const token = session?.accessToken || "";
   const auth = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
@@ -72,17 +73,17 @@ export default function ReportsPage() {
       const [fRes, eRes, rRes, xRes] = await Promise.all([
         api.get("/reports/funnel", auth()),
         api.get("/reports/enrollments", auth()),
-        api.get("/reports/revenue", auth()),
+        canViewRevenue ? api.get("/reports/revenue", auth()) : null,
         api.get("/reports/exams", auth()),
       ]);
       setFunnel(fRes.data?.data || null);
       setEnrollments(eRes.data?.data || null);
-      setRevenue(rRes.data?.data || null);
+      setRevenue(rRes?.data?.data || null);
       setExams(xRes.data?.data || null);
     } finally {
       setLoading(false);
     }
-  }, [token, canView, auth]);
+  }, [token, canView, canViewRevenue, auth]);
 
   useEffect(() => {
     loadAll();
@@ -160,7 +161,7 @@ export default function ReportsPage() {
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <StudioKpiCard index={1} label="Total Leads" value={String(totalLeads)} sub="Across all sources" icon={Users} tone="violet" />
         <StudioKpiCard index={2} label="Course Enrollments" value={String(totalEnrollments)} sub={`${(enrollments?.by_course || []).length} active courses`} icon={GraduationCap} tone="blue" />
-        <StudioKpiCard index={3} label="Revenue Collected" value={`LKR ${Number(revenue?.total_collected || 0).toLocaleString()}`} sub={`Outstanding: LKR ${Number(revenue?.outstanding_balance || 0).toLocaleString()}`} icon={TrendingUp} tone="emerald" />
+        {canViewRevenue && <StudioKpiCard index={3} label="Revenue Collected" value={`LKR ${Number(revenue?.total_collected || 0).toLocaleString()}`} sub={`Outstanding: LKR ${Number(revenue?.outstanding_balance || 0).toLocaleString()}`} icon={TrendingUp} tone="emerald" />}
         <StudioKpiCard index={4} label="Exam Pass Rate" value={`${exams?.pass_rate_pct ?? 0}%`} sub={`Avg score: ${exams?.avg_score_pct ?? 0}%`} icon={CheckCircle2} tone="pink" />
       </div>
 
@@ -173,7 +174,7 @@ export default function ReportsPage() {
           <TabsList>
             <TabsTrigger value="funnel">Admissions Funnel</TabsTrigger>
             <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
-            <TabsTrigger value="revenue">Revenue</TabsTrigger>
+            {canViewRevenue && <TabsTrigger value="revenue">Revenue</TabsTrigger>}
             <TabsTrigger value="exams">Exam Analytics</TabsTrigger>
           </TabsList>
 
@@ -254,7 +255,7 @@ export default function ReportsPage() {
             </StudioSection>
           </TabsContent>
 
-          <TabsContent value="revenue" className="flex flex-col gap-4">
+          {canViewRevenue && <TabsContent value="revenue" className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-2xl">
               <StudioKpiCard index={1} label="Total Collected (LKR)" value={Number(revenue?.total_collected || 0).toLocaleString()} icon={TrendingUp} tone="emerald" />
               <StudioKpiCard index={2} label="Outstanding Balance (LKR)" value={Number(revenue?.outstanding_balance || 0).toLocaleString()} icon={Receipt} tone="orange" />
@@ -277,7 +278,7 @@ export default function ReportsPage() {
                 </div>
               )}
             </StudioSection>
-          </TabsContent>
+          </TabsContent>}
 
           <TabsContent value="exams" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StudioKpiCard index={1} label="Total Sessions" value={exams?.total_sessions ?? 0} icon={BarChart3} tone="violet" />

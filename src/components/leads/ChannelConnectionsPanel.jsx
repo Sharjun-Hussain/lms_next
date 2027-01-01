@@ -112,6 +112,7 @@ export function ChannelConnectionsPanel({ token }) {
     bot_token: "",
     webhook_secret: "",
     default_chat_id: "",
+    allowed_chat_ids: "",
   });
 
   const loadAll = useCallback(async () => {
@@ -160,6 +161,7 @@ export function ChannelConnectionsPanel({ token }) {
           bot_token: t["telegram.bot_token"] || "",
           webhook_secret: t["telegram.webhook_secret"] || "",
           default_chat_id: t["telegram.default_chat_id"] || "",
+          allowed_chat_ids: t["telegram.allowed_chat_ids"] || "",
         });
       }
     } finally {
@@ -232,6 +234,7 @@ export function ChannelConnectionsPanel({ token }) {
         upsert("telegram.bot_token", tgForm.bot_token.trim() || MASK, "telegram", true),
         upsert("telegram.webhook_secret", tgForm.webhook_secret.trim() || MASK, "telegram", true),
         upsert("telegram.default_chat_id", tgForm.default_chat_id.trim(), "telegram", false),
+        upsert("telegram.allowed_chat_ids", tgForm.allowed_chat_ids.trim(), "telegram", false),
       ]);
       setNotice({ type: "success", text: "Telegram bot settings saved." });
       await loadAll();
@@ -548,6 +551,16 @@ export function ChannelConnectionsPanel({ token }) {
                     value={tgForm.default_chat_id}
                     onChange={(e) => setTgForm((p) => ({ ...p, default_chat_id: e.target.value }))}
                   />
+                </StudioField>
+                <StudioField label="Other Allowed Chat IDs">
+                  <StudioIconInput
+                    placeholder="123456789, 987654321"
+                    value={tgForm.allowed_chat_ids}
+                    onChange={(e) => setTgForm((p) => ({ ...p, allowed_chat_ids: e.target.value }))}
+                  />
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    Only the default chat and these chats can read leads. Everyone in an allowed group can too. Anyone else gets a refusal that shows their chat ID.
+                  </p>
                 </StudioField>
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" size="sm" disabled={savingKey === "telegram"}>

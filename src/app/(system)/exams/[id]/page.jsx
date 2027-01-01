@@ -134,7 +134,7 @@ export default function ExamDetailPage() {
       const res = await api.post(path, {}, auth());
       const extra =
         res.data?.data?.synced !== undefined
-          ? ` (${res.data.data.synced} synced)`
+          ? ` (${res.data.data.synced} synced${res.data.data.kept ? `, ${res.data.data.kept} manual or published kept` : ""})`
           : "";
       flash("success", `${successMsg}${extra}`);
       await loadAll();
