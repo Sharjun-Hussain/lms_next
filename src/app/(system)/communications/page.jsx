@@ -736,7 +736,6 @@ export default function CommunicationsPage() {
       setMentionQuery(null);
       setSlashQuery(null);
       clearAttachment();
-      flash("success", isInternal ? "Internal note posted (team only)." : attachment ? "Attachment sent." : "Reply sent.");
       await openConversation(selectedConv);
       await Promise.all([loadInbox({ silent: true }), loadOutbox(), loadMeta()]);
     } catch (err) {
@@ -905,7 +904,6 @@ export default function CommunicationsPage() {
     setRetryingId(msgId);
     try {
       await api.post(`/communications/messages/${msgId}/retry`, {}, auth());
-      flash("success", "Message re-sent successfully.");
       await Promise.all([loadOutbox(), loadMeta()]);
     } catch (err) {
       flash("error", err.response?.data?.message || "Retry failed.");
@@ -2908,8 +2906,7 @@ export default function CommunicationsPage() {
         channelStatus={channelStatus}
         initialChannel={composeDefaults.channel}
         initialTemplateKey={composeDefaults.templateKey}
-        onSent={(msg) => {
-          flash("success", msg);
+        onSent={() => {
           Promise.all([loadMeta(), loadOutbox()]);
         }}
       />
