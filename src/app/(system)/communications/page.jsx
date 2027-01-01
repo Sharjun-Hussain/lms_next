@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CornerUpLeft,
   Download,
   ExternalLink,
   FileText,
@@ -226,7 +227,14 @@ export default function CommunicationsPage() {
   const [attachment, setAttachment] = useState(null);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [lightboxImage, setLightboxImage] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
+  const [mentionQuery, setMentionQuery] = useState(null); // string | null
+  const [slashQuery, setSlashQuery] = useState(null); // string | null
+  const [suggestIdx, setSuggestIdx] = useState(0);
   const threadEndRef = useRef(null);
+  const replyInputRef = useRef(null);
+  const lastTypingSentRef = useRef(0);
   const tplSelectTriggerRef = useRef(null);
   useUnsavedChanges(Boolean(reply.trim() || replySubject.trim() || attachment));
   const [composerMode, setComposerMode] = useState("reply"); // reply | note
@@ -611,12 +619,88 @@ export default function CommunicationsPage() {
     threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [thread.length, selectedConv?.id]);
 
-  // Clear staged attachment when switching conversations
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset staged attachment on conversation switch
+  // Clear staged attachment, quoted reply, and autocomplete when switching conversations
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset staged composer state on conversation switch
   useEffect(() => {
     clearAttachment();
     setAttachMenuOpen(false);
+    setReplyTo(null);
+    setMentionQuery(null);
+    setSlashQuery(null);
   }, [selectedConv?.id, clearAttachment]);
+
+  const jumpToMessage = useCallback((msgId) => {
+    if (!msgId) return;
+    const el = document.getElementById(`chat-msg-${msgId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedMsgId(msgId);
+    setTimeout(() => {
+      setHighlightedMsgId((cur) => (cur === msgId ? null : cur));
+    }, 1500);
+  }, []);
+
+  const startReplyTo = useCallback((msg) => {
+    setReplyTo(msg);
+    setComposerMode(msg.is_internal || msg.message_type === "note" ? "note" : "reply");
+    setTimeout(() => replyInputRef.current?.focus(), 0);
+  }, []);
+
+  const pingTypingIndicator = useCallback(() => {
+    if (!selectedConv || selectedConv.channel !== "whatsapp" || selectedConv.is_blocked || composerMode !== "reply") {
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 12000) return;
+    lastTypingSentRef.current = now;
+    api.post(`/communications/conversations/${selectedConv.id}/typing`, {}, auth()).catch(() => null);
+  }, [selectedConv, composerMode, auth]);
+
+  const mentionMatches = useMemo(() => {
+    if (mentionQuery === null) return [];
+    const q = mentionQuery.trim().toLowerCase();
+    return users
+      .filter((u) => !q || String(u.name || "").toLowerCase().includes(q) || String(u.email || "").toLowerCase().includes(q))
+      .slice(0, 6);
+  }, [mentionQuery, users]);
+
+  const handleReplyInputChange = (val) => {
+    setReply(val);
+    setSuggestIdx(0);
+    // Detect trailing @query for instant teammate mention
+    const atMatch = val.match(/(?:^|\s)@([^\s@]*)$/);
+    if (atMatch) {
+      setMentionQuery(atMatch[1]);
+      setSlashQuery(null);
+      return;
+    }
+    setMentionQuery(null);
+    // Detect leading /query for instant quick-reply template
+    const slMatch = composerMode === "reply" ? val.match(/^\/([^\s/]*)$/) : null;
+    if (slMatch) {
+      setSlashQuery(slMatch[1]);
+      return;
+    }
+    setSlashQuery(null);
+    if (val.trim()) pingTypingIndicator();
+  };
+
+  const pickMention = (user) => {
+    if (!user) return;
+    setComposerMode("note");
+    setNoteMentions((prev) => (prev.includes(user.id) ? prev : [...prev, user.id]));
+    setReply((prev) => prev.replace(/(^|\s)@[^\s@]*$/, `$1@${user.name} `));
+    setMentionQuery(null);
+    setTimeout(() => replyInputRef.current?.focus(), 0);
+  };
+
+  const pickSlashTemplate = (tpl) => {
+    if (!tpl) return;
+    setReply(tpl.body || "");
+    setReplyTemplateKey(tpl.key || "");
+    setSlashQuery(null);
+    setTimeout(() => replyInputRef.current?.focus(), 0);
+  };
 
   const sendReply = async (e) => {
     e?.preventDefault?.();
@@ -634,6 +718,7 @@ export default function CommunicationsPage() {
               : undefined,
           is_internal: isInternal,
           mentions: isInternal ? noteMentions : [],
+          reply_to_id: replyTo?.id || undefined,
           template_key: !isInternal && replyTemplateKey ? replyTemplateKey : undefined,
           media_url: attachment?.media_url || undefined,
           media_type: attachment?.media_type || undefined,
@@ -647,6 +732,9 @@ export default function CommunicationsPage() {
       setReplySubject("");
       setNoteMentions([]);
       setReplyTemplateKey("");
+      setReplyTo(null);
+      setMentionQuery(null);
+      setSlashQuery(null);
       clearAttachment();
       flash("success", isInternal ? "Internal note posted (team only)." : attachment ? "Attachment sent." : "Reply sent.");
       await openConversation(selectedConv);
@@ -930,6 +1018,14 @@ export default function CommunicationsPage() {
         : [],
     [templates, selectedConv],
   );
+
+  const slashMatches = useMemo(() => {
+    if (slashQuery === null) return [];
+    const q = slashQuery.trim().toLowerCase();
+    return replyTemplates
+      .filter((t) => !q || String(t.key || "").toLowerCase().includes(q) || String(t.body || "").toLowerCase().includes(q))
+      .slice(0, 6);
+  }, [slashQuery, replyTemplates]);
 
   if (!canAccessAnyComm) {
     return (
@@ -1733,13 +1829,32 @@ export default function CommunicationsPage() {
                             return (
                               <div
                                 key={msg.id}
-                                className="self-end max-w-[82%] rounded-2xl rounded-br-sm border border-amber-300/80 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-950 shadow-xs dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100"
+                                id={`chat-msg-${msg.id}`}
+                                className={cn(
+                                  studioMotion.msgBubble,
+                                  "group self-end max-w-[82%] rounded-2xl rounded-br-sm border border-amber-300/80 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-950 shadow-xs transition-shadow dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100",
+                                  highlightedMsgId === msg.id && "ring-2 ring-[#6a2ff0] ring-offset-2 ring-offset-background",
+                                )}
                               >
                                 <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
                                   <Lock className="size-3" />
                                   Internal Note (Team only)
                                   {msg.is_flagged && <Flag className="size-3 fill-amber-500 text-amber-500" />}
                                 </div>
+                                {msg.reply_to && (
+                                  <button
+                                    type="button"
+                                    onClick={() => jumpToMessage(msg.reply_to.id)}
+                                    className="mb-1.5 block w-full rounded-lg border-l-2 border-amber-500 bg-amber-500/10 px-2.5 py-1.5 text-left text-[11px] hover:bg-amber-500/20 cursor-pointer"
+                                  >
+                                    <span className="block truncate font-semibold">
+                                      {msg.reply_to.direction === "outbound" ? "Team" : selectedConv.contact_name || "Contact"}
+                                    </span>
+                                    <span className="block truncate opacity-80">
+                                      {msg.reply_to.body || "[Attachment]"}
+                                    </span>
+                                  </button>
+                                )}
                                 <MessageMediaView
                                   msg={msg}
                                   apiOrigin={API_ORIGIN}
@@ -1750,6 +1865,16 @@ export default function CommunicationsPage() {
                                 <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-amber-700/80 dark:text-amber-300/80 tabular-nums">
                                   {msg.sender?.name && <span>{msg.sender.name} ·</span>}
                                   <span>{new Date(msg.created_at).toLocaleString()}</span>
+                                  {canCreate && (
+                                    <button
+                                      type="button"
+                                      onClick={() => startReplyTo(msg)}
+                                      className="opacity-0 group-hover:opacity-100 transition-opacity hover:text-amber-900 cursor-pointer"
+                                      title="Reply to note"
+                                    >
+                                      <CornerUpLeft className="size-3" />
+                                    </button>
+                                  )}
                                   {canUpdate && (
                                     <button
                                       type="button"
@@ -1799,19 +1924,42 @@ export default function CommunicationsPage() {
                           return (
                             <div
                               key={msg.id}
+                              id={`chat-msg-${msg.id}`}
                               className={cn(
                                 studioMotion.msgBubble,
-                                "group relative max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 shadow-xs",
+                                "group relative max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 shadow-xs transition-shadow",
                                 isOut
                                   ? "self-end rounded-br-sm bg-[#6a2ff0] text-white"
                                   : "self-start rounded-bl-sm border border-border bg-card text-foreground",
                                 msg.is_flagged && "ring-2 ring-amber-400",
+                                highlightedMsgId === msg.id && "ring-2 ring-emerald-400 ring-offset-2 ring-offset-background",
                               )}
                             >
                               {msg.is_flagged && (
                                 <div className={cn("mb-0.5 flex items-center gap-1 text-[10px] font-semibold", isOut ? "text-amber-200" : "text-amber-600")}>
                                   <Flag className="size-2.5 fill-current" /> Flagged
                                 </div>
+                              )}
+                              {msg.reply_to && (
+                                <button
+                                  type="button"
+                                  onClick={() => jumpToMessage(msg.reply_to.id)}
+                                  className={cn(
+                                    "mb-1.5 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-[11px] transition-colors cursor-pointer",
+                                    isOut
+                                      ? "border-white/70 bg-white/15 text-white hover:bg-white/25"
+                                      : "border-[#6a2ff0] bg-muted/70 text-foreground hover:bg-muted",
+                                  )}
+                                >
+                                  <span className="block truncate font-semibold">
+                                    {msg.reply_to.direction === "outbound"
+                                      ? "You / Team"
+                                      : selectedConv.contact_name || selectedConv.contact}
+                                  </span>
+                                  <span className="block truncate opacity-80">
+                                    {msg.reply_to.body || "[Attachment]"}
+                                  </span>
+                                </button>
                               )}
                               <MessageMediaView
                                 msg={msg}
@@ -1840,6 +1988,17 @@ export default function CommunicationsPage() {
                                   ) : (
                                     <Check className="size-3.5" />
                                   )
+                                )}
+                                {canCreate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => startReplyTo(msg)}
+                                    className="opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                    title="Reply to this message"
+                                    aria-label="Reply to this message"
+                                  >
+                                    <CornerUpLeft className="size-3" />
+                                  </button>
                                 )}
                                 {canUpdate && (
                                   <button
@@ -1989,13 +2148,112 @@ export default function CommunicationsPage() {
                           />
                         )}
 
+                        {/* Quoted Reply Preview Strip */}
+                        {replyTo && (
+                          <div
+                            className={cn(
+                              studioMotion.attachPreview,
+                              "flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#6a2ff0] bg-[#6a2ff0]/[0.07] px-3 py-1.5",
+                            )}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1 text-[11px] font-semibold text-[#6a2ff0] dark:text-[#c3a6ff]">
+                                <CornerUpLeft className="size-3" />
+                                Replying to{" "}
+                                {replyTo.is_internal || replyTo.message_type === "note"
+                                  ? "Internal Note"
+                                  : replyTo.direction === "outbound"
+                                    ? "You / Team"
+                                    : selectedConv.contact_name || selectedConv.contact}
+                              </div>
+                              <p className="truncate text-[11.5px] text-muted-foreground">
+                                {replyTo.body || "[Attachment]"}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setReplyTo(null)}
+                              aria-label="Cancel reply"
+                              className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground cursor-pointer"
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </div>
+                        )}
+
                         <AttachmentPreviewBar
                           attachment={attachment}
                           uploading={uploadingAttachment}
                           onRemove={clearAttachment}
                         />
 
-                        <div className="flex items-center gap-2">
+                        <div className="relative flex items-center gap-2">
+                          {/* Live @mention autocomplete popup */}
+                          {mentionQuery !== null && mentionMatches.length > 0 && (
+                            <div
+                              className={cn(
+                                studioMotion.attachTray,
+                                "absolute bottom-12 left-12 z-30 w-64 overflow-hidden rounded-2xl border border-border bg-card/95 p-1 shadow-xl backdrop-blur-md",
+                              )}
+                            >
+                              <div className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-300">
+                                <AtSign className="size-3" />
+                                Mention teammate (switches to Note)
+                              </div>
+                              {mentionMatches.map((u, i) => (
+                                <button
+                                  key={u.id}
+                                  type="button"
+                                  onClick={() => pickMention(u)}
+                                  className={cn(
+                                    "flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] transition-colors cursor-pointer",
+                                    i === suggestIdx
+                                      ? "bg-amber-500/15 text-foreground"
+                                      : "hover:bg-muted/80",
+                                  )}
+                                >
+                                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                                    {String(u.name || "U").slice(0, 1).toUpperCase()}
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Live /template quick-reply autocomplete popup */}
+                          {slashQuery !== null && slashMatches.length > 0 && (
+                            <div
+                              className={cn(
+                                studioMotion.attachTray,
+                                "absolute bottom-12 left-12 z-30 w-72 overflow-hidden rounded-2xl border border-border bg-card/95 p-1 shadow-xl backdrop-blur-md",
+                              )}
+                            >
+                              <div className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#6a2ff0] dark:text-[#c3a6ff]">
+                                <Sparkles className="size-3" />
+                                Quick reply templates
+                              </div>
+                              {slashMatches.map((t, i) => (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  onClick={() => pickSlashTemplate(t)}
+                                  className={cn(
+                                    "flex w-full flex-col rounded-xl px-2.5 py-1.5 text-left transition-colors cursor-pointer",
+                                    i === suggestIdx
+                                      ? "bg-[#6a2ff0]/15 text-foreground"
+                                      : "hover:bg-muted/80",
+                                  )}
+                                >
+                                  <span className="text-[12px] font-semibold">/{t.key}</span>
+                                  <span className="truncate text-[10.5px] text-muted-foreground">
+                                    {t.body}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
                           <AttachmentMenu
                             open={attachMenuOpen}
                             onToggle={() => setAttachMenuOpen((o) => !o)}
@@ -2007,19 +2265,43 @@ export default function CommunicationsPage() {
                             onOpenTemplates={() => tplSelectTriggerRef.current?.click()}
                           />
                           <Input
+                            ref={replyInputRef}
                             className="h-10"
                             disabled={composerMode === "reply" && selectedConv.is_blocked}
                             placeholder={
                               composerMode === "note"
-                                ? "Write an internal note (visible only to staff)..."
+                                ? "Internal note — type @ to mention a teammate..."
                                 : selectedConv.is_blocked
                                   ? "Unblock contact to send replies..."
                                   : attachment
                                     ? "Add a caption (optional)..."
-                                    : `Reply via ${selectedConv.channel}...`
+                                    : `Reply via ${selectedConv.channel} — type / for templates or @ to mention...`
                             }
                             value={reply}
-                            onChange={(e) => setReply(e.target.value)}
+                            onChange={(e) => handleReplyInputChange(e.target.value)}
+                            onKeyDown={(e) => {
+                              const activeList =
+                                mentionQuery !== null && mentionMatches.length > 0
+                                  ? mentionMatches
+                                  : slashQuery !== null && slashMatches.length > 0
+                                    ? slashMatches
+                                    : null;
+                              if (!activeList) return;
+                              if (e.key === "ArrowDown") {
+                                e.preventDefault();
+                                setSuggestIdx((i) => (i + 1) % activeList.length);
+                              } else if (e.key === "ArrowUp") {
+                                e.preventDefault();
+                                setSuggestIdx((i) => (i - 1 + activeList.length) % activeList.length);
+                              } else if (e.key === "Enter" || e.key === "Tab") {
+                                e.preventDefault();
+                                if (mentionQuery !== null) pickMention(activeList[suggestIdx] || activeList[0]);
+                                else pickSlashTemplate(activeList[suggestIdx] || activeList[0]);
+                              } else if (e.key === "Escape") {
+                                setMentionQuery(null);
+                                setSlashQuery(null);
+                              }
+                            }}
                             onPaste={(e) => {
                               const items = e.clipboardData?.items;
                               if (!items) return;
