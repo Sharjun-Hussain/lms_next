@@ -14,8 +14,6 @@ import {
   Palette,
   Plus,
   QrCode,
-  RectangleHorizontal,
-  RectangleVertical,
   RotateCcw,
   Trash2,
   Type,
@@ -76,11 +74,6 @@ const VARIABLE_GROUPS = CERTIFICATE_VARIABLES.reduce((groups, variable) => {
   else groups.push({ name: variable.group, items: [variable] });
   return groups;
 }, []);
-
-const ORIENTATIONS = [
-  { value: "landscape", label: "Landscape", Icon: RectangleHorizontal },
-  { value: "portrait", label: "Portrait", Icon: RectangleVertical },
-];
 
 const ALIGNMENTS = [
   { value: "left", label: "Align left", Icon: AlignLeft },
@@ -529,7 +522,7 @@ export default function TemplateDesigner({ template, auth }) {
       <form id={formId} onSubmit={handleSave} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_340px]">
             {/* Left: template details + background upload */}
-            <aside className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 xl:max-h-[min(74vh,760px)] xl:overflow-y-auto">
+            <aside className="flex min-w-0 flex-col gap-4 overflow-x-hidden rounded-2xl border border-border bg-card p-5 xl:max-h-[min(74vh,760px)] xl:overflow-y-auto">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <Type className="size-3.5" /> Template Details
               </div>
@@ -546,30 +539,6 @@ export default function TemplateDesigner({ template, auth }) {
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                 />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">Page Orientation</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {ORIENTATIONS.map(({ value, label, Icon }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() =>
-                        setLayout((prev) => ({ ...prev, orientation: value }))
-                      }
-                      className={cn(
-                        "flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-200",
-                        layout.orientation === value
-                          ? "border-[#6a2ff0] bg-[#6a2ff0]/10 text-[#6a2ff0] ring-2 ring-[#6a2ff0]/15 dark:text-[#c3a6ff]"
-                          : "border-border bg-card hover:border-[#6a2ff0]/40 hover:bg-muted/40",
-                      )}
-                    >
-                      <Icon className="size-4" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-1">
@@ -599,7 +568,7 @@ export default function TemplateDesigner({ template, auth }) {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-medium">
                     Background Image
@@ -608,47 +577,76 @@ export default function TemplateDesigner({ template, auth }) {
                     A4 canvas
                   </Badge>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                <fieldset
+                  aria-label="Background image upload"
+                  className={cn(
+                    "flex w-full min-w-0 items-center gap-2 rounded-xl border border-dashed p-2 transition-all duration-200",
+                    dragOver
+                      ? "border-[#6a2ff0] bg-[#6a2ff0]/10"
+                      : "border-border bg-muted/20 hover:border-[#6a2ff0]/50",
+                  )}
                   onDragOver={(event) => {
                     event.preventDefault();
                     setDragOver(true);
                   }}
                   onDragLeave={() => setDragOver(false)}
                   onDrop={handleDrop}
-                  className={cn(
-                    "group relative flex aspect-[1.414/1] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-muted/30 transition-all duration-200",
-                    dragOver
-                      ? "border-[#6a2ff0] bg-[#6a2ff0]/10"
-                      : "border-border hover:border-[#6a2ff0]/50 hover:bg-muted/50",
-                    bgPreviewUrl && "border-solid border-border",
-                  )}
                 >
-                  {bgPreviewUrl ? (
-                    <>
-                      {/* biome-ignore lint/performance/noImgElement: local blob/upload preview cannot use the image optimizer */}
-                      <img
-                        src={bgPreviewUrl}
-                        alt="Certificate template background preview"
-                        className="h-full w-full object-cover"
-                      />
-                      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-slate-950/65 px-2 py-1.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
-                        <Upload className="size-3" /> Click or drop to replace
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    <span className="relative flex h-10 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
+                      {bgPreviewUrl ? (
+                        // biome-ignore lint/performance/noImgElement: local blob/upload preview cannot use the image optimizer
+                        <img
+                          src={bgPreviewUrl}
+                          alt="Certificate template background preview"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <ImagePlus className="size-4.5 text-muted-foreground" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px] font-medium">
+                        {bgPreviewUrl ? "Background ready" : "Add background"}
                       </span>
-                    </>
-                  ) : (
-                    <span className="flex flex-col items-center gap-1.5 px-4 text-center">
-                      <ImagePlus className="size-6 text-muted-foreground" />
-                      <span className="text-[12px] font-medium">
-                        Upload background image
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        Click or drag &amp; drop · PNG, JPG or WebP · max 5 MB
+                      <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                        {bgFile
+                          ? `${bgFile.name} · ${(bgFile.size / 1024 / 1024).toFixed(2)} MB`
+                          : "PNG, JPG, WebP · 5 MB"}
                       </span>
                     </span>
-                  )}
-                </button>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="size-7"
+                      title={bgPreviewUrl ? "Replace background image" : "Choose background image"}
+                      aria-label={bgPreviewUrl ? "Replace background image" : "Choose background image"}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload className="size-3.5" />
+                    </Button>
+                    {bgPreviewUrl && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        className="size-7 border-red-500/30 text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                        title="Remove background image"
+                        aria-label="Remove background image"
+                        onClick={clearBackground}
+                      >
+                        <ImageOff className="size-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </fieldset>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -657,91 +655,92 @@ export default function TemplateDesigner({ template, auth }) {
                   className="sr-only"
                   onChange={handleFileInput}
                 />
-                {bgFile && (
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    Selected: {bgFile.name} (
-                    {(bgFile.size / 1024 / 1024).toFixed(2)} MB)
-                  </div>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload className="size-3.5" />
-                    {bgPreviewUrl ? "Replace image" : "Choose image"}
-                  </Button>
-                  {bgPreviewUrl && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-8 border-red-500/30 text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
-                      onClick={clearBackground}
-                    >
-                      <ImageOff className="size-3.5" />
-                      Remove
-                    </Button>
-                  )}
-                </div>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-medium">Border Image</span>
                   <Badge variant="slate" className="text-[10px]">
                     Full-page overlay
                   </Badge>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => borderInputRef.current?.click()}
+                <fieldset
+                  aria-label="Border image upload"
+                  className={cn(
+                    "flex w-full min-w-0 items-center gap-2 rounded-xl border border-dashed p-2 transition-all duration-200",
+                    borderDragOver
+                      ? "border-[#6a2ff0] bg-[#6a2ff0]/10"
+                      : "border-border bg-muted/20 hover:border-[#6a2ff0]/50",
+                  )}
                   onDragOver={(event) => {
                     event.preventDefault();
                     setBorderDragOver(true);
                   }}
                   onDragLeave={() => setBorderDragOver(false)}
                   onDrop={handleBorderDrop}
-                  style={{
-                    backgroundImage:
-                      "conic-gradient(at center, #f1f5f9 25%, #ffffff 0 50%, #f1f5f9 0 75%, #ffffff 0)",
-                    backgroundSize: "16px 16px",
-                  }}
-                  className={cn(
-                    "group relative flex aspect-[1.414/1] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all duration-200",
-                    borderDragOver
-                      ? "border-[#6a2ff0]"
-                      : "border-border hover:border-[#6a2ff0]/50",
-                    borderPreviewUrl && "border-solid border-border",
-                  )}
                 >
-                  {borderPreviewUrl ? (
-                    <>
-                      {/* biome-ignore lint/performance/noImgElement: local blob/upload preview cannot use the image optimizer */}
-                      <img
-                        src={borderPreviewUrl}
-                        alt="Certificate template border preview"
-                        className="h-full w-full object-fill"
-                      />
-                      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-slate-950/65 px-2 py-1.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
-                        <Upload className="size-3" /> Click or drop to replace
+                  <button
+                    type="button"
+                    onClick={() => borderInputRef.current?.click()}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    <span
+                      style={{
+                        backgroundImage:
+                          "conic-gradient(at center, #f1f5f9 25%, #ffffff 0 50%, #f1f5f9 0 75%, #ffffff 0)",
+                        backgroundSize: "10px 10px",
+                      }}
+                      className="relative flex h-10 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border"
+                    >
+                      {borderPreviewUrl ? (
+                        // biome-ignore lint/performance/noImgElement: local blob/upload preview cannot use the image optimizer
+                        <img
+                          src={borderPreviewUrl}
+                          alt="Certificate template border preview"
+                          className="h-full w-full object-contain"
+                        />
+                      ) : (
+                        <ImagePlus className="size-4.5 text-muted-foreground" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px] font-medium">
+                        {borderPreviewUrl ? "Border ready" : "Add border"}
                       </span>
-                    </>
-                  ) : (
-                    <span className="flex flex-col items-center gap-1.5 px-4 text-center">
-                      <ImagePlus className="size-5 text-muted-foreground" />
-                      <span className="text-[12px] font-medium">
-                        Upload border image
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        PNG, JPG or WebP · transparent center
+                      <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                        {borderFile
+                          ? `${borderFile.name} · ${(borderFile.size / 1024 / 1024).toFixed(2)} MB`
+                          : "PNG, JPG, WebP · transparent"}
                       </span>
                     </span>
-                  )}
-                </button>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="size-7"
+                      title={borderPreviewUrl ? "Replace border image" : "Choose border image"}
+                      aria-label={borderPreviewUrl ? "Replace border image" : "Choose border image"}
+                      onClick={() => borderInputRef.current?.click()}
+                    >
+                      <Upload className="size-3.5" />
+                    </Button>
+                    {borderPreviewUrl && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        className="size-7 border-red-500/30 text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                        title="Remove border image"
+                        aria-label="Remove border image"
+                        onClick={clearBorder}
+                      >
+                        <ImageOff className="size-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </fieldset>
                 <input
                   ref={borderInputRef}
                   type="file"
@@ -750,36 +749,6 @@ export default function TemplateDesigner({ template, auth }) {
                   className="sr-only"
                   onChange={handleBorderInput}
                 />
-                {borderFile && (
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    Selected: {borderFile.name} (
-                    {(borderFile.size / 1024 / 1024).toFixed(2)} MB)
-                  </div>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => borderInputRef.current?.click()}
-                  >
-                    <Upload className="size-3.5" />
-                    {borderPreviewUrl ? "Replace border" : "Choose border"}
-                  </Button>
-                  {borderPreviewUrl && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-8 border-red-500/30 text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
-                      onClick={clearBorder}
-                    >
-                      <ImageOff className="size-3.5" />
-                      Remove
-                    </Button>
-                  )}
-                </div>
               </div>
             </aside>
 
@@ -974,7 +943,7 @@ export default function TemplateDesigner({ template, auth }) {
             </section>
 
             {/* Right: selected field properties + variable palette */}
-            <aside className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 xl:max-h-[min(74vh,760px)] xl:overflow-y-auto">
+            <aside className="flex min-w-0 flex-col gap-4 overflow-x-hidden rounded-2xl border border-border bg-card p-5 xl:max-h-[min(74vh,760px)] xl:overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <Palette className="size-3.5" /> Selected Field
