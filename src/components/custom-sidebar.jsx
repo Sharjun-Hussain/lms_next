@@ -31,7 +31,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import css from "@/components/navigation/sidebar.module.css";
 import { InstituteSwitcher } from "@/components/navigation/InstituteSwitcher";
 import {
@@ -76,6 +76,28 @@ export function CustomSidebar() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const sidebarRef = useRef(null);
+  const prefetchedRoutes = useRef(new Set());
+
+  const prefetchRoute = useCallback(
+    (url) => {
+      if (!url) return;
+      const base = url.split("?")[0];
+      if (!base || prefetchedRoutes.current.has(base)) return;
+      prefetchedRoutes.current.add(base);
+      router.prefetch(base);
+    },
+    [router],
+  );
+
+  const prefetchItem = useCallback(
+    (item) => {
+      if (item.url) prefetchRoute(item.url);
+      for (const sub of item.items || []) {
+        if (!sub.newTab) prefetchRoute(sub.url);
+      }
+    },
+    [prefetchRoute],
+  );
 
   const user = {
     name: session?.user?.name || "User",
@@ -332,6 +354,54 @@ export function CustomSidebar() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the list
   useEffect(() => setPageList(pageList), [pageListKey, setPageList]);
 
+  // Top-level sidebar items are buttons (so categories can open their submenu),
+  // which means Next's automatic <Link> prefetching never sees them. Warm the
+  // allowed routes after first paint so clicking a page is instant the first time.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pageListKey stands for the permission-filtered sidebar
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const seen = new Set();
+    const urls = [];
+    for (const item of filteredPrimary) {
+      const candidates = item.items
+        ? item.items.filter((sub) => !sub.newTab).map((sub) => sub.url)
+        : [item.url];
+      for (const url of candidates) {
+        if (!url) continue;
+        const base = url.split("?")[0];
+        if (seen.has(base)) continue;
+        seen.add(base);
+        urls.push(base);
+      }
+    }
+
+    let cancelled = false;
+    const timers = [];
+    const start = () => {
+      urls.forEach((url, index) => {
+        const timer = window.setTimeout(() => {
+          if (!cancelled && navigator.onLine !== false) prefetchRoute(url);
+        }, index * 150);
+        timers.push(timer);
+      });
+    };
+
+    let idleId;
+    if ("requestIdleCallback" in window) {
+      idleId = window.requestIdleCallback(start, { timeout: 2000 });
+    } else {
+      timers.push(window.setTimeout(start, 800));
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [pageListKey, prefetchRoute]);
+
   const handleCategoryClick = (category) => {
     if (category.items) {
       if (activeCategory?.title === category.title) {
@@ -462,6 +532,9 @@ export function CustomSidebar() {
                     <TooltipTrigger asChild>
                       <button
                         onClick={() => handleCategoryClick(item)}
+                        onMouseEnter={() => prefetchItem(item)}
+                        onFocus={() => prefetchItem(item)}
+                        onTouchStart={() => prefetchItem(item)}
                         type="button"
                         aria-label={item.title}
                         aria-current={isActive ? "true" : undefined}
