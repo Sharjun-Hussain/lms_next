@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   GraduationCap,
   Loader2,
@@ -531,7 +532,14 @@ export default function CertificatesPage() {
                 ) : (
                   filteredCerts.map((cert) => (
                     <TableRow key={cert.id}>
-                      <TableCell className="font-mono text-xs tabular-nums">{cert.certificate_no}</TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">
+                        <Link
+                          href={`/certificates/${cert.id}`}
+                          className="font-semibold text-foreground transition-colors hover:text-[#6a2ff0] hover:underline"
+                        >
+                          {cert.certificate_no}
+                        </Link>
+                      </TableCell>
                       <TableCell className="font-mono text-xs">{cert.code}</TableCell>
                       <TableCell className="font-semibold">
                         {cert.student ? (
@@ -549,6 +557,9 @@ export default function CertificatesPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center gap-1">
+                          <Button size="icon" variant="ghost" className="size-8" asChild title="View certificate details">
+                            <Link href={`/certificates/${cert.id}`}><Eye className="size-3.5" /></Link>
+                          </Button>
                           <Button size="icon" variant="ghost" className="size-8" asChild title="Public verify page">
                             <Link href={`/verify/${cert.code}`} target="_blank"><ExternalLink className="size-3.5" /></Link>
                           </Button>
@@ -612,28 +623,43 @@ export default function CertificatesPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Issue Certificates Modal */}
+      {/* Issue Certificates Modal — full-width issuance sheet */}
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl [&>[data-slot=dialog-close]]:text-white/75 [&>[data-slot=dialog-close]]:hover:bg-white/10 [&>[data-slot=dialog-close]]:hover:text-white">
+        <DialogContent className="flex h-[92dvh] max-h-[92dvh] w-[96vw] max-w-[1400px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1400px] [&>[data-slot=dialog-close]]:text-white/75 [&>[data-slot=dialog-close]]:hover:bg-white/10 [&>[data-slot=dialog-close]]:hover:text-white">
           <div className={cn(studioMotion.hero, "shrink-0")}>
             {["#6a2ff0", "#ef2fb8", "#ff8a1a"].map((color, i) => (
               <span key={color} aria-hidden="true" className={studioMotion.slat} style={{ "--slat": color, "--i": i }} />
             ))}
-            <DialogHeader className="relative p-5 text-left">
-              <div className="flex items-center gap-3.5 pr-8">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 backdrop-blur-sm">
-                  <Award className="size-5" strokeWidth={1.85} aria-hidden="true" />
-                </span>
-                <div>
-                  <DialogTitle className="text-lg font-semibold text-white">
-                    {issueResults ? "Issuance Summary" : "Issue Certificates"}
-                  </DialogTitle>
-                  <DialogDescription className="text-[13px] text-[#cbc6df]">
-                    {issueResults
-                      ? "Review the outcome of this issuance batch."
-                      : "Issue verifiable certificates to one or many students by student or by course."}
-                  </DialogDescription>
+            <DialogHeader className="relative px-5 py-4 text-left sm:px-7 sm:py-5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 pr-8">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 backdrop-blur-sm sm:size-12">
+                    <Award className="size-5 sm:size-5.5" strokeWidth={1.85} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <DialogTitle className="text-lg font-semibold text-white sm:text-xl">
+                      {issueResults ? "Issuance Summary" : "Issue Certificates"}
+                    </DialogTitle>
+                    <DialogDescription className="text-[13px] text-[#cbc6df]">
+                      {issueResults
+                        ? "Review the outcome of this issuance batch."
+                        : "Issue verifiable certificates to one or many students — by student or by course."}
+                    </DialogDescription>
+                  </div>
                 </div>
+                {!issueResults && (
+                  <div className="hidden items-center gap-2 pr-8 text-[11px] font-medium text-white/85 lg:flex">
+                    <span className="rounded-lg bg-white/10 px-2.5 py-1.5 tabular-nums ring-1 ring-white/15 backdrop-blur-sm">
+                      {students.length} students
+                    </span>
+                    <span className="rounded-lg bg-white/10 px-2.5 py-1.5 tabular-nums ring-1 ring-white/15 backdrop-blur-sm">
+                      {courses.length} courses
+                    </span>
+                    <span className="rounded-lg bg-white/10 px-2.5 py-1.5 tabular-nums ring-1 ring-white/15 backdrop-blur-sm">
+                      {certs.filter((c) => !c.voided_at).length} issued
+                    </span>
+                  </div>
+                )}
               </div>
             </DialogHeader>
           </div>
@@ -641,73 +667,119 @@ export default function CertificatesPage() {
 
           {issueResults ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-                <div className="grid grid-cols-3 gap-3">
-                  <div className={cn(studioMotion.in, "rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3")} style={{ "--i": 1 }}>
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2 className="size-3.5" /> Issued
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-6 lg:gap-5 lg:p-7">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+                  <div
+                    className={cn(studioMotion.in, "flex items-center gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 sm:flex-col sm:items-start sm:p-5")}
+                    style={{ "--i": 1 }}
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="size-5" />
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Issued</div>
+                      <div className="mt-0.5 text-3xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{issueResults.issued}</div>
+                      <div className="text-[11px] text-muted-foreground">Newly minted certificates</div>
                     </div>
-                    <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{issueResults.issued}</div>
                   </div>
-                  <div className={cn(studioMotion.in, "rounded-xl border border-amber-500/25 bg-amber-500/5 p-3")} style={{ "--i": 2 }}>
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                      <RotateCcw className="size-3.5" /> Already issued
+                  <div
+                    className={cn(studioMotion.in, "flex items-center gap-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4 sm:flex-col sm:items-start sm:p-5")}
+                    style={{ "--i": 2 }}
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                      <RotateCcw className="size-5" />
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">Already issued</div>
+                      <div className="mt-0.5 text-3xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{issueResults.skipped}</div>
+                      <div className="text-[11px] text-muted-foreground">Skipped idempotently</div>
                     </div>
-                    <div className="mt-1 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{issueResults.skipped}</div>
                   </div>
-                  <div className={cn(studioMotion.in, "rounded-xl border border-red-500/25 bg-red-500/5 p-3")} style={{ "--i": 3 }}>
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
-                      <AlertTriangle className="size-3.5" /> Failed
+                  <div
+                    className={cn(studioMotion.in, "flex items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/5 p-4 sm:flex-col sm:items-start sm:p-5")}
+                    style={{ "--i": 3 }}
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-red-700 dark:text-red-400">
+                      <AlertTriangle className="size-5" />
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">Failed</div>
+                      <div className="mt-0.5 text-3xl font-bold tabular-nums text-red-700 dark:text-red-400">{issueResults.failed}</div>
+                      <div className="text-[11px] text-muted-foreground">Need attention</div>
                     </div>
-                    <div className="mt-1 text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">{issueResults.failed}</div>
                   </div>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-border">
-                  <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Results</span>
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card">
+                  <div className="flex shrink-0 items-center justify-between border-b border-border bg-muted/30 px-4 py-3 sm:px-5">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Batch Results</span>
                     <Badge variant="slate" className="tabular-nums">{issueResults.total} total</Badge>
                   </div>
-                  <div className="max-h-72 divide-y divide-border overflow-y-auto">
+                  <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
                     {(issueResults.results || []).length === 0 ? (
-                      <div className="px-4 py-8 text-center text-[13px] text-muted-foreground">No results returned for this batch.</div>
+                      <div className="px-4 py-12 text-center text-[13px] text-muted-foreground">No results returned for this batch.</div>
                     ) : (
-                      (issueResults.results || []).map((row, idx) => {
-                        const student = studentById.get(row.student_id);
-                        const course = courseById.get(row.course_id);
-                        return (
-                          <div
-                            key={`${row.student_id}:${row.course_id}:${idx}`}
-                            className={cn(studioMotion.in, "flex items-start justify-between gap-3 px-4 py-2.5")}
-                            style={{ "--i": Math.min(idx + 1, 9) }}
-                          >
-                            <div className="min-w-0">
-                              <div className="truncate text-[13px] font-semibold">
-                                {student?.full_name || "Unknown student"}
-                                <span className="font-normal text-muted-foreground"> · {course?.name || "Unknown course"}</span>
-                              </div>
-                              <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                                {row.status === "failed"
-                                  ? (row.reason || "Issuance failed")
-                                  : row.certificate_no
-                                    ? `Cert no ${row.certificate_no} · Code ${row.code || "—"}`
-                                    : "Certificate already exists"}
-                              </div>
-                            </div>
-                            <Badge
-                              variant={row.status === "issued" ? "success" : row.status === "failed" ? "destructive" : "warning"}
-                              className="shrink-0"
+                      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+                        {(issueResults.results || []).map((row, idx) => {
+                          const student = studentById.get(row.student_id);
+                          const course = courseById.get(row.course_id);
+                          const tone = row.status === "issued" ? "emerald" : row.status === "failed" ? "red" : "amber";
+                          return (
+                            <div
+                              key={`${row.student_id}:${row.course_id}:${idx}`}
+                              className={cn(
+                                studioMotion.in,
+                                "flex items-start justify-between gap-3 rounded-xl border border-border bg-background/60 px-4 py-3",
+                                tone === "emerald" && "border-emerald-500/20",
+                                tone === "amber" && "border-amber-500/20",
+                                tone === "red" && "border-red-500/20",
+                              )}
+                              style={{ "--i": Math.min(idx + 1, 9) }}
                             >
-                              {row.status === "issued" ? "Issued" : row.status === "failed" ? "Failed" : "Already issued"}
-                            </Badge>
-                          </div>
-                        );
-                      })
+                              <div className="flex min-w-0 items-start gap-3">
+                                <span
+                                  className={cn(
+                                    "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
+                                    tone === "emerald" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+                                    tone === "amber" && "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                                    tone === "red" && "bg-red-500/10 text-red-700 dark:text-red-400",
+                                  )}
+                                >
+                                  {row.status === "issued" ? (
+                                    <CheckCircle2 className="size-4" />
+                                  ) : row.status === "failed" ? (
+                                    <AlertTriangle className="size-4" />
+                                  ) : (
+                                    <RotateCcw className="size-4" />
+                                  )}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="truncate text-[13px] font-semibold">{student?.full_name || "Unknown student"}</div>
+                                  <div className="truncate text-xs text-muted-foreground">{course?.name || "Unknown course"}</div>
+                                  <div className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
+                                    {row.status === "failed"
+                                      ? (row.reason || "Issuance failed")
+                                      : row.certificate_no
+                                        ? `${row.certificate_no} · ${row.code || "—"}`
+                                        : "Certificate already exists"}
+                                  </div>
+                                </div>
+                              </div>
+                              <Badge
+                                variant={row.status === "issued" ? "success" : row.status === "failed" ? "destructive" : "warning"}
+                                className="shrink-0"
+                              >
+                                {row.status === "issued" ? "Issued" : row.status === "failed" ? "Failed" : "Already issued"}
+                              </Badge>
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
                 </div>
               </div>
-              <DialogFooter className="shrink-0 border-t border-border bg-card px-6 py-4">
+              <DialogFooter className="shrink-0 border-t border-border bg-card px-5 py-4 sm:px-6 lg:px-7">
                 <Button type="button" variant="outline" onClick={() => setIssueOpen(false)}>Close</Button>
                 <Button type="button" onClick={issueMore} className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]">
                   <RotateCcw className="size-4" />
@@ -717,70 +789,95 @@ export default function CertificatesPage() {
             </div>
           ) : (
             <form onSubmit={issueCert} className="flex min-h-0 flex-1 flex-col">
-              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-6 lg:gap-5 lg:p-7">
                 {/* Mode switch */}
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => changeIssueMode("student")}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl border p-3 text-left transition-all",
+                      "flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all",
                       issueMode === "student"
                         ? "border-[#6a2ff0] bg-[#6a2ff0]/8 ring-2 ring-[#6a2ff0]/20"
                         : "border-border bg-card hover:border-[#6a2ff0]/40 hover:bg-muted/40",
                     )}
                   >
                     <span className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      "flex size-10 shrink-0 items-center justify-center rounded-xl",
                       issueMode === "student" ? "bg-[#6a2ff0] text-white" : "bg-muted text-muted-foreground",
                     )}>
-                      <GraduationCap className="size-4" />
+                      <GraduationCap className="size-5" />
                     </span>
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold">By Student</span>
-                      <span className="block truncate text-xs text-muted-foreground">One student, many courses</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">By Student</span>
+                      <span className="block truncate text-xs text-muted-foreground">Pick one student, then issue to one or many courses</span>
+                    </span>
+                    <span className={cn(
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                      issueMode === "student" ? "border-[#6a2ff0] bg-[#6a2ff0] text-white" : "border-muted-foreground/30",
+                    )}>
+                      {issueMode === "student" && <Check className="size-3" />}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => changeIssueMode("course")}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl border p-3 text-left transition-all",
+                      "flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all",
                       issueMode === "course"
                         ? "border-[#6a2ff0] bg-[#6a2ff0]/8 ring-2 ring-[#6a2ff0]/20"
                         : "border-border bg-card hover:border-[#6a2ff0]/40 hover:bg-muted/40",
                     )}
                   >
                     <span className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      "flex size-10 shrink-0 items-center justify-center rounded-xl",
                       issueMode === "course" ? "bg-[#6a2ff0] text-white" : "bg-muted text-muted-foreground",
                     )}>
-                      <BookOpen className="size-4" />
+                      <BookOpen className="size-5" />
                     </span>
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold">By Course</span>
-                      <span className="block truncate text-xs text-muted-foreground">One course, many students</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">By Course</span>
+                      <span className="block truncate text-xs text-muted-foreground">Pick one course, then issue to one or many students</span>
+                    </span>
+                    <span className={cn(
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                      issueMode === "course" ? "border-[#6a2ff0] bg-[#6a2ff0] text-white" : "border-muted-foreground/30",
+                    )}>
+                      {issueMode === "course" && <Check className="size-3" />}
                     </span>
                   </button>
                 </div>
 
                 {issueMode === "student" ? (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-5">
                     {/* Single student selector */}
                     <div className="flex min-w-0 flex-col gap-2">
-                      <Label className="text-[13px]">1. Select Student *</Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold">
+                          <GraduationCap className="size-3.5 text-muted-foreground" /> 1. Select Student *
+                        </Label>
+                        <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+                          {studentSearchResults.length} available
+                        </span>
+                      </div>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                          className="h-9 pl-8 text-[13px]"
+                          className="h-10 pl-9 text-[13px]"
                           placeholder="Search name, enrollment no, email..."
                           value={issueStudentQuery}
                           onChange={(e) => setIssueStudentQuery(e.target.value)}
                         />
                       </div>
-                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                      <div className="h-64 space-y-0.5 overflow-y-auto rounded-2xl border border-border bg-card p-2 sm:h-80 lg:h-[42vh] lg:max-h-[440px] lg:min-h-[220px]">
                         {studentSearchResults.length === 0 ? (
-                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No students match your search.</div>
+                          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                              <GraduationCap className="size-5" />
+                            </span>
+                            <span className="text-[13px] font-semibold">No students found</span>
+                            <span className="text-xs text-muted-foreground">Try a different name, enrollment number, or email.</span>
+                          </div>
                         ) : (
                           studentSearchResults.map((s) => {
                             const active = issueStudentId === s.id;
@@ -793,7 +890,7 @@ export default function CertificatesPage() {
                                   setIssueCourseIds([]);
                                 }}
                                 className={cn(
-                                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors",
+                                  "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
                                   active ? "bg-[#6a2ff0]/10 text-[#6a2ff0]" : "hover:bg-muted/60",
                                 )}
                               >
@@ -803,9 +900,9 @@ export default function CertificatesPage() {
                                 )}>
                                   {active && <Check className="size-3" />}
                                 </span>
-                                <span className="min-w-0">
+                                <span className="min-w-0 flex-1">
                                   <span className="block truncate text-[13px] font-medium">{s.full_name}</span>
-                                  <span className="block truncate text-[11px] text-muted-foreground">
+                                  <span className="block truncate text-xs text-muted-foreground">
                                     {s.enrollment_no}{s.email ? ` · ${s.email}` : ""}
                                   </span>
                                 </span>
@@ -819,13 +916,18 @@ export default function CertificatesPage() {
                     {/* Multi course checklist */}
                     <div className="flex min-w-0 flex-col gap-2">
                       <div className="flex items-center justify-between gap-2">
-                        <Label className="whitespace-nowrap text-[13px]">2. Select Courses *</Label>
+                        <Label className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold">
+                          <BookOpen className="size-3.5 text-muted-foreground" /> 2. Select Courses *
+                          {issueCourseIds.length > 0 && (
+                            <Badge variant="violet" className="tabular-nums">{issueCourseIds.length} selected</Badge>
+                          )}
+                        </Label>
                         <div className="flex items-center gap-1">
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-6 px-2 text-[11px]"
+                            className="h-7 px-2 text-[11px]"
                             disabled={!issueStudentId || eligibleCourseIdsForStudent.length === 0}
                             onClick={() => setIssueCourseIds(eligibleCourseIdsForStudent)}
                           >
@@ -835,7 +937,7 @@ export default function CertificatesPage() {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-6 px-2 text-[11px]"
+                            className="h-7 px-2 text-[11px]"
                             disabled={issueCourseIds.length === 0}
                             onClick={() => setIssueCourseIds([])}
                           >
@@ -844,19 +946,31 @@ export default function CertificatesPage() {
                         </div>
                       </div>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                          className="h-9 pl-8 text-[13px]"
+                          className="h-10 pl-9 text-[13px]"
                           placeholder="Search course name or code..."
                           value={issueCourseQuery}
                           onChange={(e) => setIssueCourseQuery(e.target.value)}
                         />
                       </div>
-                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                      <div className="h-64 space-y-0.5 overflow-y-auto rounded-2xl border border-border bg-card p-2 sm:h-80 lg:h-[42vh] lg:max-h-[440px] lg:min-h-[220px]">
                         {!issueStudentId ? (
-                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">Select a student first to choose courses.</div>
+                          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                              <BookOpen className="size-5" />
+                            </span>
+                            <span className="text-[13px] font-semibold">Choose a student first</span>
+                            <span className="text-xs text-muted-foreground">Once a student is selected, eligible courses appear here.</span>
+                          </div>
                         ) : courseSearchResults.length === 0 ? (
-                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No courses match your search.</div>
+                          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                              <BookOpen className="size-5" />
+                            </span>
+                            <span className="text-[13px] font-semibold">No courses found</span>
+                            <span className="text-xs text-muted-foreground">Try a different course name or code.</span>
+                          </div>
                         ) : (
                           courseSearchResults.map((c) => {
                             const already = issuedPairKeys.has(`${issueStudentId}:${c.id}`);
@@ -865,7 +979,8 @@ export default function CertificatesPage() {
                               <div
                                 key={c.id}
                                 className={cn(
-                                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors",
+                                  "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                                  checked && !already && "bg-[#6a2ff0]/8",
                                   already ? "cursor-not-allowed opacity-60" : "hover:bg-muted/60",
                                 )}
                               >
@@ -877,7 +992,7 @@ export default function CertificatesPage() {
                                 />
                                 <span className="min-w-0 flex-1">
                                   <span className="block truncate text-[13px] font-medium">{c.name}</span>
-                                  <span className="block truncate text-[11px] text-muted-foreground">{c.code}</span>
+                                  <span className="block truncate text-xs text-muted-foreground">{c.code}</span>
                                 </span>
                                 {already && <Badge variant="secondary" className="shrink-0 text-[10px]">Issued</Badge>}
                               </div>
@@ -888,22 +1003,35 @@ export default function CertificatesPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-5">
                     {/* Single course selector */}
                     <div className="flex min-w-0 flex-col gap-2">
-                      <Label className="text-[13px]">1. Select Course *</Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold">
+                          <BookOpen className="size-3.5 text-muted-foreground" /> 1. Select Course *
+                        </Label>
+                        <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+                          {courseSearchResults.length} available
+                        </span>
+                      </div>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                          className="h-9 pl-8 text-[13px]"
+                          className="h-10 pl-9 text-[13px]"
                           placeholder="Search course name or code..."
                           value={issueCourseQuery}
                           onChange={(e) => setIssueCourseQuery(e.target.value)}
                         />
                       </div>
-                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                      <div className="h-64 space-y-0.5 overflow-y-auto rounded-2xl border border-border bg-card p-2 sm:h-80 lg:h-[42vh] lg:max-h-[440px] lg:min-h-[220px]">
                         {courseSearchResults.length === 0 ? (
-                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No courses match your search.</div>
+                          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                              <BookOpen className="size-5" />
+                            </span>
+                            <span className="text-[13px] font-semibold">No courses found</span>
+                            <span className="text-xs text-muted-foreground">Try a different course name or code.</span>
+                          </div>
                         ) : (
                           courseSearchResults.map((c) => {
                             const active = issueCourseId === c.id;
@@ -916,7 +1044,7 @@ export default function CertificatesPage() {
                                   setIssueStudentIds([]);
                                 }}
                                 className={cn(
-                                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors",
+                                  "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
                                   active ? "bg-[#6a2ff0]/10 text-[#6a2ff0]" : "hover:bg-muted/60",
                                 )}
                               >
@@ -926,9 +1054,9 @@ export default function CertificatesPage() {
                                 )}>
                                   {active && <Check className="size-3" />}
                                 </span>
-                                <span className="min-w-0">
+                                <span className="min-w-0 flex-1">
                                   <span className="block truncate text-[13px] font-medium">{c.name}</span>
-                                  <span className="block truncate text-[11px] text-muted-foreground">{c.code}</span>
+                                  <span className="block truncate text-xs text-muted-foreground">{c.code}</span>
                                 </span>
                               </button>
                             );
@@ -940,15 +1068,18 @@ export default function CertificatesPage() {
                     {/* Multi student checklist */}
                     <div className="flex min-w-0 flex-col gap-2">
                       <div className="flex items-center justify-between gap-2">
-                        <Label className="flex items-center gap-1.5 whitespace-nowrap text-[13px]">
+                        <Label className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold">
                           <Users className="size-3.5 text-muted-foreground" /> 2. Select Students *
+                          {issueStudentIds.length > 0 && (
+                            <Badge variant="violet" className="tabular-nums">{issueStudentIds.length} selected</Badge>
+                          )}
                         </Label>
                         <div className="flex items-center gap-1">
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-6 px-2 text-[11px]"
+                            className="h-7 px-2 text-[11px]"
                             disabled={!issueCourseId || eligibleStudentIdsForCourse.length === 0}
                             onClick={() => setIssueStudentIds(eligibleStudentIdsForCourse)}
                           >
@@ -958,7 +1089,7 @@ export default function CertificatesPage() {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-6 px-2 text-[11px]"
+                            className="h-7 px-2 text-[11px]"
                             disabled={issueStudentIds.length === 0}
                             onClick={() => setIssueStudentIds([])}
                           >
@@ -967,19 +1098,31 @@ export default function CertificatesPage() {
                         </div>
                       </div>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                          className="h-9 pl-8 text-[13px]"
+                          className="h-10 pl-9 text-[13px]"
                           placeholder="Search name, enrollment no, email..."
                           value={issueStudentQuery}
                           onChange={(e) => setIssueStudentQuery(e.target.value)}
                         />
                       </div>
-                      <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1.5">
+                      <div className="h-64 space-y-0.5 overflow-y-auto rounded-2xl border border-border bg-card p-2 sm:h-80 lg:h-[42vh] lg:max-h-[440px] lg:min-h-[220px]">
                         {!issueCourseId ? (
-                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">Select a course first to choose students.</div>
+                          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                              <Users className="size-5" />
+                            </span>
+                            <span className="text-[13px] font-semibold">Choose a course first</span>
+                            <span className="text-xs text-muted-foreground">Once a course is selected, eligible students appear here.</span>
+                          </div>
                         ) : studentSearchResults.length === 0 ? (
-                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">No students match your search.</div>
+                          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                              <Users className="size-5" />
+                            </span>
+                            <span className="text-[13px] font-semibold">No students found</span>
+                            <span className="text-xs text-muted-foreground">Try a different name, enrollment number, or email.</span>
+                          </div>
                         ) : (
                           studentSearchResults.map((s) => {
                             const already = issuedPairKeys.has(`${s.id}:${issueCourseId}`);
@@ -988,7 +1131,8 @@ export default function CertificatesPage() {
                               <div
                                 key={s.id}
                                 className={cn(
-                                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors",
+                                  "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                                  checked && !already && "bg-[#6a2ff0]/8",
                                   already ? "cursor-not-allowed opacity-60" : "hover:bg-muted/60",
                                 )}
                               >
@@ -1000,7 +1144,7 @@ export default function CertificatesPage() {
                                 />
                                 <span className="min-w-0 flex-1">
                                   <span className="block truncate text-[13px] font-medium">{s.full_name}</span>
-                                  <span className="block truncate text-[11px] text-muted-foreground">
+                                  <span className="block truncate text-xs text-muted-foreground">
                                     {s.enrollment_no}{s.email ? ` · ${s.email}` : ""}
                                   </span>
                                 </span>
@@ -1014,12 +1158,12 @@ export default function CertificatesPage() {
                   </div>
                 )}
 
-                {/* Template + date */}
-                <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+                {/* Template, date + summary */}
+                <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,1.5fr)]">
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <Label className="whitespace-nowrap text-[13px]">Template (optional)</Label>
+                    <Label className="whitespace-nowrap text-[13px] font-semibold">Template (optional)</Label>
                     <Select value={issueTemplateId} onValueChange={setIssueTemplateId}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Default template</SelectItem>
                         {templates.map((t) => (
@@ -1029,50 +1173,57 @@ export default function CertificatesPage() {
                     </Select>
                   </div>
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <Label className="whitespace-nowrap text-[13px]">Issue Date</Label>
+                    <Label className="whitespace-nowrap text-[13px] font-semibold">Issue Date</Label>
                     <Input
                       type="date"
-                      className="h-9 text-[13px] tabular-nums"
+                      className="h-10 text-[13px] tabular-nums"
                       value={issueIssuedOn}
                       onChange={(e) => setIssueIssuedOn(e.target.value)}
                     />
                   </div>
-                </div>
-
-                {/* Summary strip */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <Badge variant={issueTargets.pairs.length > 0 ? "violet" : "outline"} className="tabular-nums">
-                      {issueTargets.pairs.length} ready
-                    </Badge>
-                    {issueTargets.skippedCount > 0 && (
-                      <Badge variant="warning" className="tabular-nums">
-                        {issueTargets.skippedCount} already issued
+                  <div className="flex flex-col justify-center gap-1.5 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:col-span-2 lg:col-span-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant={issueTargets.pairs.length > 0 ? "violet" : "outline"} className="tabular-nums">
+                        {issueTargets.pairs.length} ready
                       </Badge>
-                    )}
-                    <span>
-                      {issueMode === "student"
-                        ? (issueStudentId ? `For ${studentById.get(issueStudentId)?.full_name || "selected student"}` : "Pick one student")
-                        : (issueCourseId ? `For ${courseById.get(issueCourseId)?.name || "selected course"}` : "Pick one course")}
-                    </span>
+                      {issueTargets.skippedCount > 0 && (
+                        <Badge variant="warning" className="tabular-nums">
+                          {issueTargets.skippedCount} already issued
+                        </Badge>
+                      )}
+                      <span className="truncate font-medium text-foreground">
+                        {issueMode === "student"
+                          ? (issueStudentId ? `For ${studentById.get(issueStudentId)?.full_name || "selected student"}` : "Pick one student")
+                          : (issueCourseId ? `For ${courseById.get(issueCourseId)?.name || "selected course"}` : "Pick one course")}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {issueTargets.pairs.length > 0
+                        ? `${issueTargets.pairs.length} certificate${issueTargets.pairs.length === 1 ? "" : "s"} will be generated in this batch.`
+                        : "Select the required student and at least one course to continue."}
+                    </div>
                   </div>
-                  {issueTargets.pairs.length === 0 && (
-                    <span className="text-[11px] text-muted-foreground">Select the required student and at least one course.</span>
-                  )}
                 </div>
               </div>
-              <DialogFooter className="shrink-0 border-t border-border bg-card px-6 py-4">
-                <Button type="button" variant="outline" onClick={() => setIssueOpen(false)}>Cancel</Button>
-                <Button
-                  type="submit"
-                  disabled={issuing || issueTargets.pairs.length === 0}
-                  className="bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
-                >
-                  {issuing && <Loader2 className="size-4 animate-spin" />}
-                  {issueTargets.pairs.length > 1
-                    ? `Issue ${issueTargets.pairs.length} Certificates`
-                    : "Issue Certificate"}
-                </Button>
+              <DialogFooter className="shrink-0 border-t border-border bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-7">
+                <div className="hidden text-xs text-muted-foreground sm:block">
+                  {issueTargets.pairs.length > 0
+                    ? <>Ready to issue <strong className="font-semibold text-foreground tabular-nums">{issueTargets.pairs.length}</strong> certificate{issueTargets.pairs.length === 1 ? "" : "s"}.</>
+                    : "No certificates selected yet."}
+                </div>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                  <Button type="button" variant="outline" onClick={() => setIssueOpen(false)} className="h-10">Cancel</Button>
+                  <Button
+                    type="submit"
+                    disabled={issuing || issueTargets.pairs.length === 0}
+                    className="h-10 bg-[#6a2ff0] text-white hover:bg-[#5a22db]"
+                  >
+                    {issuing && <Loader2 className="size-4 animate-spin" />}
+                    {issueTargets.pairs.length > 1
+                      ? `Issue ${issueTargets.pairs.length} Certificates`
+                      : "Issue Certificate"}
+                  </Button>
+                </div>
               </DialogFooter>
             </form>
           )}

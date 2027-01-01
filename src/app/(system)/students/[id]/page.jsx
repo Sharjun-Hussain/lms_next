@@ -11,6 +11,7 @@ import {
   ChevronsUpDown,
   ClipboardCheck,
   ExternalLink,
+  Eye,
   FilePlus2,
   GraduationCap,
   IdCard,
@@ -1223,7 +1224,12 @@ export default function StudentDetailPage() {
                   certificates.map((cert) => (
                     <TableRow key={cert.id}>
                       <TableCell className="font-mono text-xs tabular-nums">
-                        {cert.certificate_no}
+                        <Link
+                          href={`/certificates/${cert.id}`}
+                          className="font-semibold text-foreground transition-colors hover:text-[#6a2ff0] hover:underline"
+                        >
+                          {cert.certificate_no}
+                        </Link>
                       </TableCell>
                       <TableCell className="font-medium">{cert.course?.name || "-"}</TableCell>
                       <TableCell className="font-mono text-xs">{cert.code}</TableCell>
@@ -1235,6 +1241,17 @@ export default function StudentDetailPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            title="View certificate details"
+                            asChild
+                          >
+                            <Link href={`/certificates/${cert.id}`}>
+                              <Eye className="size-3.5" />
+                            </Link>
+                          </Button>
                           <Button
                             size="icon"
                             variant="ghost"
