@@ -277,7 +277,10 @@ export function NotificationDropdown({ session }) {
       "http://localhost:5000";
 
     const socket = io(baseUrl, {
-      auth: { token: session.accessToken },
+      auth: {
+        token: session.accessToken,
+        instituteId: session?.user?.active_institute_id || undefined,
+      },
       transports: ["websocket", "polling"],
       reconnection: true,
     });
@@ -303,7 +306,7 @@ export function NotificationDropdown({ session }) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [session?.accessToken, mutateCount, mutateList, router]);
+  }, [session?.accessToken, session?.user?.active_institute_id, mutateCount, mutateList, router]);
 
   const auth = { headers: { Authorization: `Bearer ${token}` } };
   const refresh = () => {

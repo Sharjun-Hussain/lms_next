@@ -16,10 +16,14 @@ export function usePermission() {
     return new Set(session.user.roles);
   }, [session]);
 
+  const isSuperAdmin = useMemo(
+    () => Boolean(session?.user?.is_super_admin) || userRoles.has("Super Admin"),
+    [session, userRoles],
+  );
+
   const hasPermission = useCallback(
     (permissionName) => {
-      // Super Admin bypass
-      if (userRoles.has("Super Admin")) return true;
+      if (isSuperAdmin) return true;
 
       // Direct match
       if (userPermissions.has(permissionName)) return true;
@@ -34,7 +38,7 @@ export function usePermission() {
         return false;
       });
     },
-    [userPermissions, userRoles],
+    [userPermissions, isSuperAdmin],
   );
 
   const hasRole = useCallback(
@@ -48,24 +52,22 @@ export function usePermission() {
   const hasAnyPermission = useCallback(
     (permissionNames) => {
       if (!Array.isArray(permissionNames)) return false;
-      // Super Admin bypass
-      if (userRoles.has("Super Admin")) return true;
+      if (isSuperAdmin) return true;
 
       return permissionNames.some((name) => hasPermission(name));
     },
-    [hasPermission, userRoles],
+    [hasPermission, isSuperAdmin],
   );
 
   // Check if user has ALL of the provided permissions
   const hasAllPermissions = useCallback(
     (permissionNames) => {
       if (!Array.isArray(permissionNames)) return false;
-      // Super Admin bypass
-      if (userRoles.has("Super Admin")) return true;
+      if (isSuperAdmin) return true;
 
       return permissionNames.every((name) => hasPermission(name));
     },
-    [hasPermission, userRoles],
+    [hasPermission, isSuperAdmin],
   );
 
   // CRUD operation shortcuts
@@ -112,6 +114,7 @@ export function usePermission() {
     canUpdate,
     canDelete,
     canViewCost,
+    isSuperAdmin,
     isLoaded: !!session,
     userPermissions: Array.from(userPermissions),
     userRoles: Array.from(userRoles),

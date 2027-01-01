@@ -170,7 +170,6 @@ export const authOptions = {
 
           const responseData = JSON.parse(await res.text());
           const user = responseData.data.user;
-
           const accessToken = responseData.data.auth_token;
           const refreshToken = responseData.data.refresh_token;
 
@@ -179,6 +178,10 @@ export const authOptions = {
             name: user.name,
             email: user.email,
             profileImage: user.profile_image,
+            isSuperAdmin: Boolean(responseData.data.is_super_admin ?? user.is_super_admin),
+            activeInstituteId: responseData.data.active_institute_id || user.active_institute_id || null,
+            activeInstitute: responseData.data.active_institute || user.active_institute || null,
+            institutes: responseData.data.institutes || user.institutes || [],
             accessToken,
             refreshToken,
           };
@@ -207,8 +210,26 @@ export const authOptions = {
 
       if (trigger === "update" && session) {
         if (session.name) token.user.name = session.name;
-        // null means the photo was removed.
         if (session.image !== undefined) token.user.image = session.image;
+        if (session.profileImage !== undefined) token.user.image = session.profileImage;
+        if (session.accessToken) token.accessToken = session.accessToken;
+        if (session.activeInstituteId !== undefined) {
+          token.user.active_institute_id = session.activeInstituteId;
+        }
+        if (session.activeInstitute !== undefined) {
+          token.user.active_institute = session.activeInstitute;
+          token.user.organization = session.activeInstitute;
+          token.user.organization_id = session.activeInstitute?.id || null;
+        }
+        if (Array.isArray(session.institutes)) {
+          token.user.institutes = session.institutes;
+        }
+        if (Array.isArray(session.roles)) {
+          token.user.roles = session.roles;
+        }
+        if (Array.isArray(session.permissions)) {
+          token.user.permissions = session.permissions;
+        }
         return token;
       }
 
@@ -222,16 +243,24 @@ export const authOptions = {
           name: user.name,
           email: user.email,
           image: user.profileImage,
+          is_super_admin: Boolean(user.isSuperAdmin),
+          active_institute_id: user.activeInstituteId || null,
+          active_institute: user.activeInstitute || null,
+          institutes: user.institutes || [],
           accessToken: user.accessToken,
         };
 
-        // Fetch roles & permissions from the /me endpoint
+        // Fetch roles & permissions from the /me endpoint (scoped to active institute)
         try {
+          const meHeaders = {
+            Authorization: `Bearer ${user.accessToken}`,
+            Accept: "application/json",
+          };
+          if (user.activeInstituteId) {
+            meHeaders["X-Institute-Id"] = user.activeInstituteId;
+          }
           const res = await fetch(`${SERVER_API_BASE}/auth/me`, {
-            headers: {
-              Authorization: `Bearer ${user.accessToken}`,
-              Accept: "application/json",
-            },
+            headers: meHeaders,
           });
 
           if (res.ok) {
@@ -249,13 +278,18 @@ export const authOptions = {
                 });
               }
 
+              const activeInst = data.data.active_institute || userData.active_institute || user.activeInstitute || null;
               token.user = {
                 ...token.user,
+                is_super_admin: Boolean(data.data.is_super_admin ?? userData.is_super_admin ?? user.isSuperAdmin),
                 roles: (userData.roles || []).map((r) => r.name),
                 permissions: Array.from(permissions),
-                organization_id: userData.organization_id || null,
-                organization: userData.organization || null,
-                branches: userData.branches || [],
+                active_institute_id: activeInst?.id || user.activeInstituteId || null,
+                active_institute: activeInst,
+                institutes: data.data.institutes || userData.institutes || user.institutes || [],
+                organization_id: activeInst?.id || null,
+                organization: activeInst,
+                branches: [],
               };
             }
           }

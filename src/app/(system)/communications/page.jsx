@@ -84,6 +84,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
+import { getInstituteIdClient } from "@/lib/institute-cookie";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
@@ -489,7 +490,10 @@ export default function CommunicationsPage() {
   useEffect(() => {
     if (!token || !canView) return;
     const socket = io(API_ORIGIN, {
-      auth: { token },
+      auth: {
+        token,
+        instituteId: getInstituteIdClient() || undefined,
+      },
       transports: ["websocket", "polling"],
       reconnection: true,
     });

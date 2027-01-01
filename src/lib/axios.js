@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getInstituteIdClient } from "./institute-cookie";
 
 // create axios instance with base URL if needed
 const baseURL =
@@ -10,6 +11,24 @@ const api = axios.create({
   timeout: 15000,
 });
 
+// Automatically attach the active institute ID header on every API request
+api.interceptors.request.use((config) => {
+  if (typeof window !== "undefined") {
+    try {
+      const instituteId = getInstituteIdClient();
+      if (instituteId) {
+        config.headers = config.headers || {};
+        if (!config.headers["X-Institute-Id"] && !config.headers["x-institute-id"]) {
+          config.headers["X-Institute-Id"] = instituteId;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -17,13 +36,9 @@ api.interceptors.response.use(
     // Do NOT redirect on 403 Forbidden — that means the user IS authenticated but
     // lacks permission, and should stay on the page and see an error message instead.
     if (error.response && error.response.status === 401) {
-      // If we are on the client side
       if (typeof window !== "undefined") {
         const currentPath = window.location.pathname;
-
-        // Don't loop if already on login
         if (!currentPath.includes("/login")) {
-          // Force a redirect to login
           window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
         }
       }

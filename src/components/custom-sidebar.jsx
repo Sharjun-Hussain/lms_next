@@ -4,6 +4,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  Building2,
   CalendarDays,
   ExternalLink,
   FileText,
@@ -31,6 +32,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useId, useRef, useState } from "react";
 import css from "@/components/navigation/sidebar.module.css";
+import { InstituteSwitcher } from "@/components/navigation/InstituteSwitcher";
 import {
   AccountFace,
   AccountMenuContent,
@@ -66,7 +68,7 @@ export function CustomSidebar() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { data: session } = useSession();
-  const { hasPermission, hasAnyPermission } = usePermission();
+  const { hasPermission, hasAnyPermission, isSuperAdmin } = usePermission();
 
   const [activeCategory, setActiveCategory] = useState(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -78,7 +80,10 @@ export function CustomSidebar() {
     name: session?.user?.name || "User",
     email: session?.user?.email || "user@example.com",
     avatar: session?.user?.image,
-    organizationName: session?.user?.organization?.name || BRAND.name,
+    organizationName:
+      session?.user?.active_institute?.name ||
+      session?.user?.organization?.name ||
+      BRAND.name,
     branchName: session?.user?.roles?.[0] || "",
   };
 
@@ -254,6 +259,32 @@ export function CustomSidebar() {
         icon: Settings,
         requiredPermission: null,
       },
+      ...(isSuperAdmin
+        ? [
+            {
+              title: "Platform",
+              url: "/super-admin",
+              icon: Building2,
+              requiredPermission: null,
+              items: [
+                {
+                  title: "Overview",
+                  url: "/super-admin",
+                  icon: LayoutDashboard,
+                  group: "SUPER ADMIN",
+                  requiredPermission: null,
+                },
+                {
+                  title: "Institutes",
+                  url: "/super-admin/institutes",
+                  icon: Building2,
+                  group: "SUPER ADMIN",
+                  requiredPermission: null,
+                },
+              ],
+            },
+          ]
+        : []),
     ],
   };
 
@@ -466,7 +497,8 @@ export function CustomSidebar() {
             })}
           </nav>
 
-          <div className="mt-auto shrink-0 px-2 pt-4 pb-2">
+          <div className="mt-auto flex shrink-0 flex-col items-center gap-2.5 px-2 pt-4 pb-2">
+            <InstituteSwitcher compact />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -591,20 +623,23 @@ export function CustomSidebar() {
               </div>
             </div>
 
-            {/* Institute Branding */}
-            <div className="mt-auto flex items-center gap-3 border-t border-border pt-4">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70">
-                <Store className="size-[18px]" />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="truncate text-sm font-medium text-foreground">
-                  {user.organizationName}
-                </span>
-                {user.branchName && (
-                  <span className="truncate text-[13px] text-muted-foreground">
-                    {user.branchName}
+            {/* Institute Branding & Switcher */}
+            <div className="mt-auto flex flex-col gap-2.5 border-t border-border pt-4">
+              <InstituteSwitcher />
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70">
+                  <Store className="size-[18px]" />
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="truncate text-sm font-medium text-foreground">
+                    {user.organizationName}
                   </span>
-                )}
+                  {user.branchName && (
+                    <span className="truncate text-[13px] text-muted-foreground">
+                      {user.branchName}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
