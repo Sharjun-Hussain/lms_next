@@ -1,31 +1,31 @@
-const getBaseUrl = () => {
-  const raw = process.env.NEXT_PUBLIC_APP_URL || "https://lms.inzeedo.lk";
-  return raw.replace(/\/$/, "");
-};
+import { LEGAL_PROFILE } from "@/config/legal";
+import { getSiteUrl } from "@/lib/seo";
 
 export default function sitemap() {
-  const baseUrl = getBaseUrl();
-  const lastModified = new Date();
+  const baseUrl = getSiteUrl();
+  const now = new Date();
+  const legalLastModified = new Date(
+    `${LEGAL_PROFILE.lastUpdatedIso}T00:00:00.000Z`,
+  );
 
   return [
     {
       url: `${baseUrl}/l`,
-      lastModified,
+      lastModified: now,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
       url: `${baseUrl}/privacy-policy`,
-      lastModified,
+      lastModified: legalLastModified,
       changeFrequency: "monthly",
       priority: 0.3,
     },
     {
       url: `${baseUrl}/terms-and-conditions`,
-      lastModified,
+      lastModified: legalLastModified,
       changeFrequency: "monthly",
       priority: 0.3,
     },
   ];
 }
-

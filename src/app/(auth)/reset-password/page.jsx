@@ -144,6 +144,10 @@ function ResetPasswordContent() {
         <Form {...form}>
           <form className="au-step" onSubmit={form.handleSubmit(onSubmit)}>
             <h1>New password</h1>
+            <p className="au-lead">
+              Choose a strong password. For your security, all other active
+              sessions will be signed out.
+            </p>
             {error && (
               <AuthAlert title="Couldn't reset password">{error}</AuthAlert>
             )}

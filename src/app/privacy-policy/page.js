@@ -1,113 +1,230 @@
-import Link from "next/link";
+import {
+  Archive,
+  BadgeCheck,
+  Building2,
+  ClipboardList,
+  Cookie,
+  Database,
+  FileText,
+  Globe2,
+  Mail,
+  MapPin,
+  RefreshCw,
+  Scale,
+  Share2,
+  ShieldCheck,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import LegalDocument, {
+  LegalCallout,
+  LegalFacts,
+  LegalTable,
+} from "@/components/legal/LegalDocument";
 import { BRAND } from "@/config/brand";
+import { LEGAL_PROFILE } from "@/config/legal";
+import { absoluteUrl, buildMetadata } from "@/lib/seo";
 
-export const metadata = {
+const profile = LEGAL_PROFILE;
+
+const privacyDescription = `Read the ${BRAND.productName} Privacy Policy on how student, lead, and staff data is collected, protected, and shared under the Sri Lanka PDPA and GDPR.`;
+
+export const metadata = buildMetadata({
   title: "Privacy Policy",
-  description: `Privacy Policy for ${BRAND.productName} covering student, lead, and staff data collection, Moodle sync, security, and rights under the Sri Lanka PDPA and GDPR.`,
-  alternates: {
-    canonical: "/privacy-policy",
-  },
+  description: privacyDescription,
+  keywords: [
+    "LMS privacy policy",
+    "student data protection",
+    "Sri Lanka PDPA",
+    "GDPR compliance",
+    "learning management system privacy",
+    "Moodle data security",
+  ],
+  path: "/privacy-policy",
+  type: "article",
+  publishedTime: `${profile.lastUpdatedIso}T00:00:00.000Z`,
+  modifiedTime: `${profile.lastUpdatedIso}T00:00:00.000Z`,
+});
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${absoluteUrl("/privacy-policy")}#webpage`,
+      url: absoluteUrl("/privacy-policy"),
+      name: `Privacy Policy | ${BRAND.name}`,
+      description: privacyDescription,
+      inLanguage: "en",
+      dateModified: profile.lastUpdatedIso,
+      isPartOf: {
+        "@type": "WebSite",
+        "@id": `${absoluteUrl("/")}#website`,
+        name: BRAND.productName,
+        url: absoluteUrl("/"),
+      },
+      publisher: {
+        "@id": `${absoluteUrl("/")}#organization`,
+      },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${absoluteUrl("/")}#organization`,
+      name: profile.controllerName,
+      url: absoluteUrl("/"),
+      email: profile.supportEmail,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: profile.address,
+        addressCountry: "LK",
+      },
+    },
+  ],
 };
 
-const LAST_UPDATED = "December 31, 2026";
-const SERVICE_HOST = BRAND.domain || "lms.inzeedo.lk";
-const CONTROLLER_NAME = BRAND.companyName || "Inzeedo";
-const SUPPORT_EMAIL = BRAND.supportEmail || "info@inzeedo.lk";
+const highlights = [
+  {
+    label: "What we collect",
+    title: "Student, lead & staff data",
+    description:
+      "Identity, contact, academic, fee, Moodle, security and communication records.",
+    href: "#information-we-collect",
+    icon: Database,
+    tone: "violet",
+  },
+  {
+    label: "How we protect it",
+    title: "Layered security by default",
+    description:
+      "TLS, bcrypt hashing, AES-256-GCM secrets, RBAC, rate limits and audit trails.",
+    href: "#security-breach",
+    icon: ShieldCheck,
+    tone: "emerald",
+  },
+  {
+    label: "Who we share with",
+    title: "Never sold. Shared to operate.",
+    description:
+      "Hosting, Moodle, messaging and lead partners configured by your institute.",
+    href: "#sharing-third-parties",
+    icon: Share2,
+    tone: "blue",
+  },
+  {
+    label: "Your rights",
+    title: "Access, correct, erase & more",
+    description:
+      "Exercise your PDPA and GDPR rights or complain to the Data Protection Authority.",
+    href: "#your-rights",
+    icon: UserCheck,
+    tone: "pink",
+  },
+];
+
+const related = {
+  href: "/terms-and-conditions",
+  label: "Terms & Conditions",
+  shortLabel: "Terms",
+  ctaTitle: "Need help with a privacy request?",
+  ctaText:
+    "Email our team with your name, role, institute and account email. We verify your identity before acting and respond within one month.",
+};
 
 export default function PrivacyPolicy() {
-  return (
-    <div className="container mx-auto px-4 py-12 max-w-4xl min-h-screen">
-      <div className="mb-6 flex items-center justify-between gap-4 text-sm">
-        <Link href="/login" className="text-primary hover:underline">
-          &larr; Back to sign in
-        </Link>
-        <Link href="/terms-and-conditions" className="text-primary hover:underline">
-          Terms and Conditions
-        </Link>
-      </div>
-
-      <div className="mb-8 border-b pb-6">
-        <h1 className="text-4xl font-bold tracking-tight text-primary mb-2">
-          Privacy Policy
-        </h1>
-        <p className="text-muted-foreground text-lg">
-          {BRAND.productName} ({SERVICE_HOST}) — operated by {CONTROLLER_NAME}
-        </p>
-        <p className="text-sm text-muted-foreground mt-4">
-          Last updated: {LAST_UPDATED}
-        </p>
-      </div>
-
-      <div className="space-y-8 text-foreground leading-relaxed">
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            1. Introduction
-          </h2>
-          <p className="mb-4">
-            Welcome to {BRAND.productName}. {CONTROLLER_NAME} (&quot;we&quot;,
+  const sections = [
+    {
+      id: "introduction",
+      title: "Introduction",
+      summary:
+        "Who we are, what this policy covers, and the privacy laws we follow.",
+      icon: FileText,
+      content: (
+        <>
+          <p>
+            Welcome to {BRAND.productName}. {profile.controllerName} (&quot;we&quot;,
             &quot;us&quot;, &quot;our&quot;) operates the {BRAND.productName}{" "}
-            Learning Management System available at {SERVICE_HOST} (the
+            Learning Management System available at {profile.serviceHost} (the
             &quot;Service&quot;). We are committed to protecting the privacy of
             prospective students, enrolled learners, guardians, instructors, and
             administrative staff, and to processing personal data lawfully,
             fairly, and transparently.
           </p>
-          <p className="mb-4">
+          <p>
             This Privacy Policy explains what personal data we collect, how we
             use and protect it across admissions, academics, fees, exams,
             certificates, communications, and Moodle synchronization, and what
             rights you have over your data.
           </p>
+          <LegalCallout icon={Scale} title="Regulatory alignment">
+            <p>
+              We align our practices with the{" "}
+              <strong>
+                Sri Lanka Personal Data Protection Act No. 9 of 2022
+              </strong>{" "}
+              (the &quot;PDPA&quot;) and, where applicable, the{" "}
+              <strong>EU General Data Protection Regulation (EU) 2016/679</strong>{" "}
+              (the &quot;GDPR&quot;).
+            </p>
+          </LegalCallout>
+        </>
+      ),
+    },
+    {
+      id: "controller-contact",
+      title: "Data Controller and Contact",
+      summary:
+        "The operator responsible for the Service and how to reach our privacy team.",
+      icon: Building2,
+      content: (
+        <>
           <p>
-            We align our practices with the{" "}
-            <strong>
-              Sri Lanka Personal Data Protection Act No. 9 of 2022
-            </strong>{" "}
-            (the &quot;PDPA&quot;) and, where applicable, the{" "}
-            <strong>EU General Data Protection Regulation (EU) 2016/679</strong>{" "}
-            (the &quot;GDPR&quot;).
+            {profile.controllerName} operates the Service and handles privacy
+            requests in coordination with the institute using this LMS. Where an
+            institute uses the Service to manage its own student and staff
+            records, that institute is responsible for its records and for
+            providing notices to its learners.
           </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            2. Data Controller and Contact
-          </h2>
-          <p className="mb-3">
-            {CONTROLLER_NAME} operates the Service and handles privacy requests
-            in coordination with the institute using this LMS.
-          </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
-            <li>
-              <strong>Operator:</strong> {CONTROLLER_NAME}
-            </li>
-            <li>
-              <strong>Address:</strong> 670/A, Ahamed Road, SM-14, Sri Lanka
-            </li>
-            <li>
-              <strong>Service:</strong> {BRAND.productName} — {SERVICE_HOST}
-            </li>
-            <li>
-              <strong>Contact Email:</strong>{" "}
-              <a
-                href={`mailto:${SUPPORT_EMAIL}`}
-                className="text-primary hover:underline"
-              >
-                {SUPPORT_EMAIL}
-              </a>
-            </li>
-          </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            3. Information We Collect
-          </h2>
-          <p className="mb-3">
+          <LegalFacts
+            items={[
+              {
+                label: "Operator",
+                value: profile.controllerName,
+                icon: Building2,
+              },
+              {
+                label: "Address",
+                value: profile.address,
+                icon: MapPin,
+              },
+              {
+                label: "Service",
+                value: `${BRAND.productName} — ${profile.serviceHost}`,
+                icon: Globe2,
+              },
+              {
+                label: "Contact email",
+                value: profile.supportEmail,
+                href: `mailto:${profile.supportEmail}`,
+                icon: Mail,
+              },
+            ]}
+          />
+        </>
+      ),
+    },
+    {
+      id: "information-we-collect",
+      title: "Information We Collect",
+      summary:
+        "The categories of personal data we process for prospects, students, instructors and staff.",
+      icon: Database,
+      content: (
+        <>
+          <p>
             Depending on your role (prospect, student, instructor, or staff), we
             collect and process the following categories of personal data:
           </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <ul>
             <li>
               <strong>Identity &amp; Profile Data:</strong> full name, student
               ID, profile photo, date of birth (if provided), and account
@@ -126,8 +243,8 @@ export default function PrivacyPolicy() {
             <li>
               <strong>Academic &amp; Enrollment Data:</strong> programs,
               courses, batches, schedules, enrollments, attendance context,
-              exam schedules, grades, and issued digital certificates (including
-              public verification codes).
+              exam schedules, grades, and issued digital certificates
+              (including public verification codes).
             </li>
             <li>
               <strong>Moodle Integration Data:</strong> Moodle user IDs, course
@@ -150,111 +267,137 @@ export default function PrivacyPolicy() {
               messages.
             </li>
             <li>
-              <strong>Uploaded Files:</strong> profile images, student or course
-              documents, and receipt attachments uploaded to the Service.
+              <strong>Uploaded Files:</strong> profile images, student or
+              course documents, and receipt attachments uploaded to the Service.
             </li>
           </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            4. How We Collect Information
-          </h2>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
-            <li>
-              <strong>Direct submissions:</strong> when you submit a course
-              enquiry, register as a student, update your profile, record fees,
-              or upload documents.
-            </li>
-            <li>
-              <strong>Institute staff entry:</strong> when admissions officers,
-              instructors, or administrators manage student records, batches,
-              exams, and certificates.
-            </li>
-            <li>
-              <strong>Connected platforms:</strong> Moodle LMS (enrollment and
-              grade sync), Meta Lead Ads, WhatsApp Cloud API, Telegram Bot, and
-              SMS/email gateways configured by the institute.
-            </li>
-            <li>
-              <strong>Automated session &amp; audit logs:</strong> IP address,
-              user agent, timestamps, and security/audit events captured to
-              protect accounts and prevent abuse.
-            </li>
-          </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            5. How We Use Your Data &amp; Legal Bases
-          </h2>
-          <p className="mb-4">
+        </>
+      ),
+    },
+    {
+      id: "how-we-collect",
+      title: "How We Collect Information",
+      summary:
+        "Direct submissions, staff entry, connected platforms and automated security logs.",
+      icon: ClipboardList,
+      content: (
+        <ul>
+          <li>
+            <strong>Direct submissions:</strong> when you submit a course
+            enquiry, register as a student, update your profile, record fees, or
+            upload documents.
+          </li>
+          <li>
+            <strong>Institute staff entry:</strong> when admissions officers,
+            instructors, or administrators manage student records, batches,
+            exams, and certificates.
+          </li>
+          <li>
+            <strong>Connected platforms:</strong> Moodle LMS (enrollment and
+            grade sync), Meta Lead Ads, WhatsApp Cloud API, Telegram Bot, and
+            SMS/email gateways configured by the institute.
+          </li>
+          <li>
+            <strong>Automated session &amp; audit logs:</strong> IP address,
+            user agent, timestamps, and security/audit events captured to
+            protect accounts and prevent abuse.
+          </li>
+        </ul>
+      ),
+    },
+    {
+      id: "use-legal-bases",
+      title: "How We Use Your Data & Legal Bases",
+      summary:
+        "Each processing purpose mapped to the data involved and the lawful basis under the PDPA and GDPR.",
+      icon: Scale,
+      content: (
+        <>
+          <p>
             We process personal data only where a lawful basis exists under the
             PDPA (section 14) and GDPR (Article 6):
           </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
-            <li>
-              <strong>Admissions &amp; enquiries:</strong> responding to your
-              course interest and managing enrollment pipelines (consent or
-              pre-contractual steps).
-            </li>
-            <li>
-              <strong>Delivering education &amp; student portal access:</strong>{" "}
-              managing enrollments, batches, Moodle access, exams, grades, and
-              certificates (performance of contract).
-            </li>
-            <li>
-              <strong>Fee management &amp; receipts:</strong> tracking tuition,
-              installments, payment receipts, and financial reporting (contract
-              and legal obligations).
-            </li>
-            <li>
-              <strong>Course &amp; administrative communications:</strong>{" "}
-              sending password resets, schedules, exam updates, and fee
-              reminders via email, SMS, WhatsApp, or Telegram (contract or
-              legitimate interests).
-            </li>
-            <li>
-              <strong>Security, audit trails &amp; rate limiting:</strong>{" "}
-              authenticating sessions, enforcing RBAC permissions, preventing
-              unauthorized access, and troubleshooting errors (legitimate
-              interests and legal obligations).
-            </li>
-            <li>
-              <strong>Certificate verification:</strong> allowing employers or
-              third parties to confirm a certificate&apos;s authenticity when
-              given its unique code or QR link (legitimate interests).
-            </li>
-          </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            6. Public Certificate Verification
-          </h2>
+          <LegalTable
+            columns={["Purpose", "Typical data", "Legal basis"]}
+            rows={[
+              [
+                "Admissions & enquiries",
+                "Name, contact details, course interest, source/UTM parameters, counselor notes",
+                "Consent or pre-contractual steps",
+              ],
+              [
+                "Delivering education & portal access",
+                "Enrollments, batches, Moodle mappings, exams, grades, certificates",
+                "Performance of contract",
+              ],
+              [
+                "Fee management & receipts",
+                "Fee schedules, installments, invoices, payment records, receipts",
+                "Contract and legal obligations",
+              ],
+              [
+                "Course & administrative communications",
+                "Email, phone/WhatsApp, delivery logs, schedules, exam updates, reminders",
+                "Contract or legitimate interests",
+              ],
+              [
+                "Security, audit trails & rate limiting",
+                "Session tokens, hashed credentials, IP address, user agent, audit events",
+                "Legitimate interests and legal obligations",
+              ],
+              [
+                "Certificate verification",
+                "Student name, course title, issue date, status, unique verification code",
+                "Legitimate interests",
+              ],
+            ]}
+          />
+        </>
+      ),
+    },
+    {
+      id: "certificate-verification",
+      title: "Public Certificate Verification",
+      summary:
+        "How we confirm certificate authenticity while limiting the data shown publicly.",
+      icon: BadgeCheck,
+      content: (
+        <>
+          <LegalCallout
+            icon={BadgeCheck}
+            tone="emerald"
+            title="Minimal data by design"
+          >
+            <p>
+              Certificates issued through {BRAND.productName} include a unique
+              verification code and QR link pointing to{" "}
+              <code>/verify/[code]</code>. To protect student privacy, that page
+              displays only the minimal information required to confirm
+              authenticity (such as certificate status, student name, course
+              title, issue date, and verification code) and is marked{" "}
+              <code>noindex</code> to discourage search-engine indexing.
+            </p>
+          </LegalCallout>
           <p>
-            Certificates issued through {BRAND.productName} include a unique
-            verification code and QR link pointing to{" "}
-            <code className="text-sm bg-muted px-1.5 py-0.5 rounded">
-              /verify/[code]
-            </code>
-            . To protect student privacy, that page displays only the minimal
-            information required to confirm authenticity (such as certificate
-            status, student name, course title, issue date, and verification
-            code) and is marked <code className="text-sm bg-muted px-1.5 py-0.5 rounded">noindex</code>{" "}
-            to discourage search-engine indexing.
+            Employers and other third parties should only verify a certificate
+            using the code or QR link provided by the certificate holder.
           </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            7. Cookies &amp; Session Storage
-          </h2>
-          <p className="mb-3">
+        </>
+      ),
+    },
+    {
+      id: "cookies-storage",
+      title: "Cookies & Session Storage",
+      summary:
+        "Essential authentication cookies, preference storage and institute-configured campaign measurement.",
+      icon: Cookie,
+      content: (
+        <>
+          <p>
             We use essential cookies and browser storage solely to operate the
             Service securely:
           </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <ul>
             <li>
               <strong>Authentication cookies:</strong> secure JWT session
               cookies (NextAuth) that keep you signed in and protect routes.
@@ -268,21 +411,30 @@ export default function PrivacyPolicy() {
               caching for faster loading of static assets and fonts.
             </li>
           </ul>
-          <p className="mt-4">
-            We do not use cookies to serve third-party behavioral advertising.
-            Blocking essential cookies may prevent you from signing in.
+          <p>
+            We do not use cookies for third-party behavioural advertising inside
+            the authenticated LMS. Where an institute enables campaign
+            measurement, the public enquiry page (<code>/l</code>) may load a
+            configured Meta Pixel to record enquiry submissions for that
+            institute. Blocking essential cookies may prevent you from signing
+            in.
           </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            8. Sharing &amp; Third-Party Services
-          </h2>
-          <p className="mb-3">
+        </>
+      ),
+    },
+    {
+      id: "sharing-third-parties",
+      title: "Sharing & Third-Party Services",
+      summary:
+        "We never sell personal data; sharing is limited to providers needed to operate the LMS.",
+      icon: Share2,
+      content: (
+        <>
+          <p>
             We do <strong>not</strong> sell personal data. We share data only as
             needed to run the LMS:
           </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <ul>
             <li>
               <strong>Hosting &amp; infrastructure providers:</strong> servers,
               databases, caching, and CDN/DNS services securing the Service.
@@ -305,100 +457,126 @@ export default function PrivacyPolicy() {
               by Sri Lankan law, court order, or regulatory obligation.
             </li>
           </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            9. Data Retention
-          </h2>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
-            <li>
-              <strong>Student, academic &amp; certificate records:</strong>{" "}
-              retained for as long as needed to support education delivery,
-              transcripts, and ongoing certificate verification.
-            </li>
-            <li>
-              <strong>Fee &amp; financial records:</strong> retained in
-              accordance with applicable accounting and tax laws.
-            </li>
-            <li>
-              <strong>Audit trail events:</strong> automatically purged after
-              the configured retention window (default 3 years / 1,095 days,
-              unless adjusted by the institute administrator).
-            </li>
-            <li>
-              <strong>Leads &amp; enquiry records:</strong> retained until
-              converted, archived, or deleted upon request.
-            </li>
-            <li>
-              <strong>Session tokens:</strong> revoked on sign-out or removed
-              automatically upon expiry.
-            </li>
-          </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            10. Security &amp; Breach Handling
-          </h2>
-          <p className="mb-3">
+        </>
+      ),
+    },
+    {
+      id: "data-retention",
+      title: "Data Retention",
+      summary:
+        "How long different record types are kept and what governs deletion.",
+      icon: Archive,
+      content: (
+        <>
+          <p>
+            We keep personal data only for as long as needed for the purposes
+            described in this policy or as required by law:
+          </p>
+          <LegalTable
+            columns={["Record type", "Retention approach"]}
+            rows={[
+              [
+                "Student, academic & certificate records",
+                "Retained for as long as needed to support education delivery, transcripts, and ongoing certificate verification.",
+              ],
+              [
+                "Fee & financial records",
+                "Retained in accordance with applicable accounting and tax laws.",
+              ],
+              [
+                "Audit trail events",
+                "Automatically purged after the configured retention window (default 3 years / 1,095 days, unless adjusted by the institute administrator).",
+              ],
+              [
+                "Leads & enquiry records",
+                "Retained until converted, archived, or deleted upon request.",
+              ],
+              [
+                "Session tokens",
+                "Revoked on sign-out or removed automatically upon expiry.",
+              ],
+            ]}
+          />
+        </>
+      ),
+    },
+    {
+      id: "security-breach",
+      title: "Security & Breach Handling",
+      summary:
+        "The safeguards protecting the Service and our notification commitment if a breach occurs.",
+      icon: ShieldCheck,
+      content: (
+        <>
+          <p>
             We apply layered technical and organizational safeguards, including
             TLS/HTTPS encryption in transit, salted bcrypt password hashing,
             AES-256-GCM encryption for stored integration secrets, role-based
             access control (RBAC), tiered rate limiting, content-security
             headers on uploaded files, and audit logging.
           </p>
-          <p>
-            If a personal-data breach poses a risk to your rights and freedoms,
-            we will investigate, contain the incident, and notify affected
-            individuals and relevant authorities as required under the Sri Lanka
-            PDPA and GDPR.
-          </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            11. Students &amp; Minors
-          </h2>
-          <p>
-            Where an institute enrolls students under the age of 18 (or the
-            applicable age of consent in their jurisdiction), the institute is
-            responsible for obtaining verifiable parental or guardian consent
-            before collecting personal data. Parents or guardians may contact{" "}
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
-              className="text-primary hover:underline"
-            >
-              {SUPPORT_EMAIL}
-            </a>{" "}
-            to review, correct, or request deletion of a minor&apos;s data.
-          </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            12. International Transfers
-          </h2>
-          <p>
-            Primary data processing is performed for Sri Lankan operations.
-            Where cloud hosting, email, messaging, or CDN providers process data
-            outside Sri Lanka or the EEA, we rely on appropriate safeguards
-            such as contractual protections recognized under section 26 of the
-            Sri Lanka PDPA and GDPR Standard Contractual Clauses where
-            applicable.
-          </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            13. Your Rights
-          </h2>
-          <p className="mb-3">
-            Subject to applicable law, you may request to:
-          </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <LegalCallout
+            icon={ShieldCheck}
+            tone="emerald"
+            title="Breach notification"
+          >
+            <p>
+              If a personal-data breach poses a risk to your rights and
+              freedoms, we will investigate, contain the incident, and notify
+              affected individuals and relevant authorities as required under
+              the Sri Lanka PDPA and GDPR.
+            </p>
+          </LegalCallout>
+        </>
+      ),
+    },
+    {
+      id: "students-minors",
+      title: "Students & Minors",
+      summary:
+        "Guardian consent and how parents or guardians can make requests for minors.",
+      icon: Users,
+      content: (
+        <p>
+          Where an institute enrolls students under the age of 18 (or the
+          applicable age of consent in their jurisdiction), the institute is
+          responsible for obtaining verifiable parental or guardian consent
+          before collecting personal data. Parents or guardians may contact{" "}
+          <a href={`mailto:${profile.supportEmail}`}>{profile.supportEmail}</a>{" "}
+          to review, correct, or request deletion of a minor&apos;s data.
+        </p>
+      ),
+    },
+    {
+      id: "international-transfers",
+      title: "International Transfers",
+      summary:
+        "Safeguards used when cloud or messaging providers process data across borders.",
+      icon: Globe2,
+      content: (
+        <p>
+          Primary data processing is performed for Sri Lankan operations. Where
+          cloud hosting, email, messaging, or CDN providers process data outside
+          Sri Lanka or the EEA, we rely on appropriate safeguards such as
+          contractual protections recognized under section 26 of the Sri Lanka
+          PDPA and GDPR Standard Contractual Clauses where applicable.
+        </p>
+      ),
+    },
+    {
+      id: "your-rights",
+      title: "Your Rights",
+      summary:
+        "Access, correction, erasure, restriction, portability, consent withdrawal and complaints.",
+      icon: UserCheck,
+      content: (
+        <>
+          <p>Subject to applicable law, you may request to:</p>
+          <ul>
             <li>Access a copy of the personal data we hold about you.</li>
-            <li>Correct inaccurate or incomplete profile or academic details.</li>
+            <li>
+              Correct inaccurate or incomplete profile or academic details.
+            </li>
             <li>
               Request erasure of personal data where no legal, financial, or
               academic-record obligation requires retention.
@@ -412,7 +590,6 @@ export default function PrivacyPolicy() {
               Lodge a complaint with the{" "}
               <a
                 href="https://www.dataprotection.lk"
-                className="text-primary hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -421,57 +598,92 @@ export default function PrivacyPolicy() {
               or your local supervisory authority.
             </li>
           </ul>
-          <p className="mt-4">
-            To exercise these rights, contact{" "}
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
-              className="text-primary hover:underline"
-            >
-              {SUPPORT_EMAIL}
-            </a>
-            . We may verify your identity before acting on a request and respond
-            within one month.
-          </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            14. Changes to This Policy
-          </h2>
+          <LegalCallout
+            icon={UserCheck}
+            tone="violet"
+            title="How to exercise your rights"
+          >
+            <p>
+              Contact{" "}
+              <a href={`mailto:${profile.supportEmail}`}>
+                {profile.supportEmail}
+              </a>{" "}
+              with enough detail for us to identify your records. We may verify
+              your identity before acting on a request and respond within one
+              month.
+            </p>
+          </LegalCallout>
+        </>
+      ),
+    },
+    {
+      id: "policy-changes",
+      title: "Changes to This Policy",
+      summary: "How updates are published and what continued use means.",
+      icon: RefreshCw,
+      content: (
+        <p>
+          We may update this Privacy Policy as the LMS evolves. Material changes
+          will be reflected on this page with an updated &quot;Last updated&quot;
+          date. Continued use of the Service after updates take effect indicates
+          acceptance of the revised policy.
+        </p>
+      ),
+    },
+    {
+      id: "contact-us",
+      title: "Contact Us",
+      summary: "Key contact details for privacy requests and questions.",
+      icon: Mail,
+      content: (
+        <>
+          <LegalFacts
+            items={[
+              {
+                label: "Operator",
+                value: profile.controllerName,
+                icon: Building2,
+              },
+              {
+                label: "Address",
+                value: profile.address,
+                icon: MapPin,
+              },
+              {
+                label: "Service",
+                value: `${BRAND.productName} (${profile.serviceHost})`,
+                icon: Globe2,
+              },
+              {
+                label: "Email",
+                value: profile.supportEmail,
+                href: `mailto:${profile.supportEmail}`,
+                icon: Mail,
+              },
+            ]}
+          />
           <p>
-            We may update this Privacy Policy as the LMS evolves. Material
-            changes will be reflected on this page with an updated &quot;Last
-            updated&quot; date. Continued use of the Service after updates take
-            effect indicates acceptance of the revised policy.
+            For privacy requests, include your name, role, institute, and the
+            email address associated with your account so we can locate your
+            records quickly.
           </p>
-        </section>
+        </>
+      ),
+    },
+  ];
 
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            15. Contact Us
-          </h2>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
-            <li>
-              <strong>Operator:</strong> {CONTROLLER_NAME}
-            </li>
-            <li>
-              <strong>Address:</strong> 670/A, Ahamed Road, SM-14, Sri Lanka
-            </li>
-            <li>
-              <strong>Service:</strong> {BRAND.productName} ({SERVICE_HOST})
-            </li>
-            <li>
-              <strong>Email:</strong>{" "}
-              <a
-                href={`mailto:${SUPPORT_EMAIL}`}
-                className="text-primary hover:underline"
-              >
-                {SUPPORT_EMAIL}
-              </a>
-            </li>
-          </ul>
-        </section>
-      </div>
-    </div>
+  return (
+    <LegalDocument
+      title="Privacy Policy"
+      eyebrow="Privacy & data protection"
+      subtitle={`How ${BRAND.productName} collects, uses, shares, and protects personal data across admissions, academics, fees, communications, and Moodle sync.`}
+      icon={ShieldCheck}
+      profile={profile}
+      appliesTo="Prospects, students, guardians, instructors & staff"
+      highlights={highlights}
+      sections={sections}
+      related={related}
+      structuredData={structuredData}
+    />
   );
 }

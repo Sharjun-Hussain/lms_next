@@ -1,0 +1,939 @@
+.page {
+  min-height: 100dvh;
+  background: var(--background);
+}
+
+/* Top bar ---------------------------------------------------------------- */
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: var(--foreground);
+  font-size: 19px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 38px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.brandDivider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+}
+
+.brandSub {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.navLink:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.signInLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.signInLink:hover {
+  opacity: 0.88;
+  transform: translateY(-1px);
+}
+
+/* Document header -------------------------------------------------------- */
+
+.heroShell {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.heroIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.heroEyebrow {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.heroBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.heroTitle {
+  margin-top: 16px;
+  color: var(--foreground);
+  font-size: clamp(28px, 4.4vw, 40px);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.heroSubtitle {
+  margin-top: 10px;
+  max-width: 46rem;
+  color: var(--muted-foreground);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 26px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.metaItem {
+  min-width: 108px;
+}
+
+.metaItem dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.metaItem dd {
+  margin-top: 2px;
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.heroFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.heroFoot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.primaryAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 9px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.primaryAction:hover {
+  opacity: 0.88;
+  transform: translateY(-1px);
+}
+
+.secondaryAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+}
+
+.secondaryAction:hover {
+  background: var(--muted);
+}
+
+.primaryAction:focus-visible,
+.secondaryAction:focus-visible,
+.signInLink:focus-visible,
+.navLink:focus-visible,
+.brand:focus-visible,
+.highlightCard:focus-visible,
+.tocLink:focus-visible,
+.contactPrimary:focus-visible,
+.contactSecondary:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+/* Highlights ------------------------------------------------------------- */
+
+.highlightCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--foreground);
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.highlightCard:hover {
+  border-color: color-mix(in srgb, var(--foreground) 24%, var(--border));
+  background: color-mix(in srgb, var(--muted) 45%, var(--card));
+}
+
+.highlightIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.highlightArrow {
+  width: 15px;
+  height: 15px;
+  color: var(--muted-foreground);
+  transition: transform 0.2s ease;
+}
+
+.highlightCard:hover .highlightArrow {
+  transform: translate(2px, -2px);
+  color: var(--foreground);
+}
+
+.highlightLabel {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.highlightTitle {
+  display: block;
+  margin-top: 4px;
+  color: var(--foreground);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.highlightText {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Table of contents ------------------------------------------------------ */
+
+.tocCard {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.tocHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tocHeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.tocCount {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.tocList {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tocLink {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.tocLink:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.tocNumber {
+  flex: none;
+  min-width: 18px;
+  padding-top: 1px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.tocHelp {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.tocHelpIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.tocHelpTitle {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.tocHelpLink {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Sections --------------------------------------------------------------- */
+
+.sectionCard {
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  scroll-margin-top: 24px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sectionNumber {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionTitle {
+  color: var(--foreground);
+  font-size: clamp(18px, 2vw, 20px);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sectionSummary {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.sectionIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.prose {
+  margin-top: 16px;
+  color: color-mix(in srgb, var(--foreground) 86%, var(--muted-foreground));
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.prose > *:first-child {
+  margin-top: 0;
+}
+
+.prose > * + * {
+  margin-top: 12px;
+}
+
+.prose p {
+  color: inherit;
+}
+
+.prose strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.prose ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.prose li {
+  padding-left: 2px;
+}
+
+.prose li::marker {
+  color: var(--muted-foreground);
+}
+
+.prose a {
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: opacity 0.18s ease;
+}
+
+.prose a:hover {
+  opacity: 0.7;
+}
+
+.prose code {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+
+/* Callouts inside prose -------------------------------------------------- */
+
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--muted);
+}
+
+.prose .callout {
+  margin-top: 16px;
+}
+
+.prose > .callout:first-child {
+  margin-top: 0;
+}
+
+.calloutIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.calloutText {
+  min-width: 0;
+  color: color-mix(in srgb, var(--foreground) 86%, var(--muted-foreground));
+  font-size: 13.75px;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+.calloutText p {
+  margin: 0;
+}
+
+.calloutText p + p {
+  margin-top: 8px;
+}
+
+.calloutTitle {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Facts ------------------------------------------------------------------ */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.prose .facts {
+  margin-top: 16px;
+}
+
+.fact {
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted) 45%, var(--card));
+}
+
+.fact dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.factIcon {
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+}
+
+.fact dd {
+  margin-top: 5px;
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.fact dd a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Tables ----------------------------------------------------------------- */
+
+.tableWrap {
+  margin-top: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.table thead th {
+  padding: 11px 14px;
+  background: color-mix(in srgb, var(--muted) 75%, var(--card));
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.table tbody th,
+.table tbody td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table tbody th {
+  width: 25%;
+  min-width: 148px;
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.table tbody td {
+  color: color-mix(in srgb, var(--foreground) 84%, var(--muted-foreground));
+  font-weight: 400;
+}
+
+/* Contact CTA & footer --------------------------------------------------- */
+
+.contactCard {
+  margin-top: 20px;
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.contactIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.contactEyebrow {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.contactTitle {
+  margin-top: 2px;
+  color: var(--foreground);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.contactText {
+  margin-top: 4px;
+  max-width: 42rem;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.contactPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 9px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+
+.contactPrimary:hover {
+  opacity: 0.88;
+}
+
+.contactSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+}
+
+.contactSecondary:hover {
+  background: var(--muted);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.footerLinks a {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.footerLinks a:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Responsive ------------------------------------------------------------- */
+
+@media (max-width: 1023px) {
+  .tocCard {
+    max-height: 310px;
+    overflow-y: auto;
+  }
+
+  .tocList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .heroShell {
+    border-radius: 16px;
+  }
+
+  .metaRow {
+    gap: 12px 18px;
+  }
+
+  .metaItem {
+    flex: 1 1 calc(50% - 12px);
+    min-width: 0;
+  }
+
+  .sectionCard {
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+
+  .sectionHeader {
+    gap: 10px;
+  }
+
+  .sectionIcon {
+    display: none;
+  }
+
+  .tocList {
+    grid-template-columns: 1fr;
+  }
+
+  .contactCard {
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+
+  .contactPrimary,
+  .contactSecondary {
+    flex: 1 1 auto;
+  }
+
+  .brandDivider,
+  .brandSub {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryAction,
+  .secondaryAction,
+  .signInLink,
+  .navLink,
+  .highlightCard,
+  .highlightArrow,
+  .tocLink,
+  .contactPrimary,
+  .contactSecondary {
+    transition: none;
+  }
+}
+
+@media print {
+  .page {
+    background: #ffffff;
+  }
+
+  .page header,
+  .page .tocCard,
+  .highlights,
+  .primaryAction,
+  .secondaryAction,
+  .page .contactCard,
+  .page .footer {
+    display: none;
+  }
+
+  .page .heroShell {
+    border: 1px solid #d1d5db;
+    background: #ffffff;
+    color: #111827;
+  }
+
+  .page .heroTitle,
+  .page .heroSubtitle,
+  .page .heroFoot,
+  .page .heroFoot span,
+  .page .metaItem dd,
+  .page .heroEyebrow,
+  .page .heroBadge {
+    color: #111827;
+  }
+
+  .page .metaItem {
+    border-color: #d1d5db;
+    background: #f9fafb;
+  }
+
+  .page .heroIcon {
+    background: #f3f4f6;
+    color: #111827;
+  }
+
+  .page .sectionCard {
+    border-color: #d1d5db;
+    break-inside: avoid;
+  }
+}

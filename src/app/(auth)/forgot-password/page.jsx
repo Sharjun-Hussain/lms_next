@@ -67,8 +67,9 @@ export default function ForgotPasswordPage() {
         <output key="sent" className="au-step">
           <h1>Check your email</h1>
           <p className="au-lead">
-            If an account exists for <b>{form.getValues("email")}</b>, we sent
-            a password reset link. Not there? Look in your spam folder.
+            If an account exists for <b>{form.getValues("email")}</b>, we sent a
+            secure password reset link that expires in one hour. Not there?
+            Check your spam folder or request another link.
           </p>
           <div className="au-nav">
             <button type="button" className="au-link" onClick={handleRetry}>
@@ -83,7 +84,10 @@ export default function ForgotPasswordPage() {
         <Form {...form}>
           <form className="au-step" onSubmit={form.handleSubmit(onSubmit)}>
             <h1>Forgot your password?</h1>
-            <p className="au-lead">We&apos;ll email you a link to reset it.</p>
+            <p className="au-lead">
+              Enter your account email and we&apos;ll send a secure, one-time
+              link to reset your password.
+            </p>
             {error && (
               <AuthAlert title="Couldn't send reset link">
                 {error}

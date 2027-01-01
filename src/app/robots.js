@@ -1,10 +1,7 @@
-const getBaseUrl = () => {
-  const raw = process.env.NEXT_PUBLIC_APP_URL || "https://lms.inzeedo.lk";
-  return raw.replace(/\/$/, "");
-};
+import { getSiteUrl } from "@/lib/seo";
 
 export default function robots() {
-  const baseUrl = getBaseUrl();
+  const baseUrl = getSiteUrl();
 
   return {
     rules: [
@@ -38,4 +35,3 @@ export default function robots() {
     sitemap: `${baseUrl}/sitemap.xml`,
   };
 }
-

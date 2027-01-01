@@ -1,73 +1,178 @@
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Ban,
+  BookOpenCheck,
+  Building2,
+  Copyright,
+  Gavel,
+  Globe2,
+  Handshake,
+  LockKeyhole,
+  Mail,
+  Plug,
+  RefreshCw,
+  Scale,
+  ScrollText,
+  UserX,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
+import LegalDocument, {
+  LegalCallout,
+  LegalFacts,
+} from "@/components/legal/LegalDocument";
 import { BRAND } from "@/config/brand";
+import { LEGAL_PROFILE } from "@/config/legal";
+import { absoluteUrl, buildMetadata } from "@/lib/seo";
 
-export const metadata = {
+const profile = LEGAL_PROFILE;
+
+const termsDescription = `Read the ${BRAND.productName} Terms and Conditions covering accounts, enrolments, fees, certificates, acceptable use, and governing law for your institute workspace.`;
+
+export const metadata = buildMetadata({
   title: "Terms and Conditions",
-  description: `Terms and Conditions governing access to and use of the ${BRAND.productName} Learning Management System.`,
-  alternates: {
-    canonical: "/terms-and-conditions",
-  },
+  description: termsDescription,
+  keywords: [
+    "LMS terms and conditions",
+    "terms of service",
+    "institute LMS agreement",
+    "acceptable use policy",
+    "fee and certificate terms",
+    "Sri Lankan software terms",
+  ],
+  path: "/terms-and-conditions",
+  type: "article",
+  publishedTime: `${profile.lastUpdatedIso}T00:00:00.000Z`,
+  modifiedTime: `${profile.lastUpdatedIso}T00:00:00.000Z`,
+});
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${absoluteUrl("/terms-and-conditions")}#webpage`,
+      url: absoluteUrl("/terms-and-conditions"),
+      name: `Terms and Conditions | ${BRAND.name}`,
+      description: termsDescription,
+      inLanguage: "en",
+      dateModified: profile.lastUpdatedIso,
+      isPartOf: {
+        "@type": "WebSite",
+        "@id": `${absoluteUrl("/")}#website`,
+        name: BRAND.productName,
+        url: absoluteUrl("/"),
+      },
+      publisher: {
+        "@id": `${absoluteUrl("/")}#organization`,
+      },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${absoluteUrl("/")}#organization`,
+      name: profile.controllerName,
+      url: absoluteUrl("/"),
+      email: profile.supportEmail,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: profile.address,
+        addressCountry: "LK",
+      },
+    },
+  ],
 };
 
-const LAST_UPDATED = "December 31, 2026";
-const SERVICE_HOST = BRAND.domain || "lms.inzeedo.lk";
-const CONTROLLER_NAME = BRAND.companyName || "Inzeedo";
-const SUPPORT_EMAIL = BRAND.supportEmail || "info@inzeedo.lk";
+const highlights = [
+  {
+    label: "Accounts & roles",
+    title: "Secure, role-based access",
+    description:
+      "Accurate account details, protected credentials and RBAC permissions.",
+    href: "#accounts-roles-security",
+    icon: LockKeyhole,
+    tone: "violet",
+  },
+  {
+    label: "Fees & invoices",
+    title: "Institute-set tuition & ledger",
+    description:
+      "Course fees, installment plans, receipts and overdue balances.",
+    href: "#fees-invoices-payments",
+    icon: Wallet,
+    tone: "orange",
+  },
+  {
+    label: "Acceptable use",
+    title: "Fair, lawful platform use",
+    description:
+      "No spam, malware, scraping, impersonation or permission bypass.",
+    href: "#acceptable-use",
+    icon: Ban,
+    tone: "red",
+  },
+  {
+    label: "Governing law",
+    title: "Sri Lankan jurisdiction",
+    description:
+      "Terms governed by Sri Lankan law; retention follows the Privacy Policy.",
+    href: "#governing-law",
+    icon: Scale,
+    tone: "emerald",
+  },
+];
+
+const related = {
+  href: "/privacy-policy",
+  label: "Privacy Policy",
+  shortLabel: "Privacy",
+  ctaTitle: "Questions about these Terms?",
+  ctaText:
+    "Contact our team for clarification on accounts, fees, certificates, integrations or acceptable use before relying on these Terms.",
+};
 
 export default function TermsAndConditions() {
-  return (
-    <div className="container mx-auto px-4 py-12 max-w-4xl min-h-screen">
-      <div className="mb-6 flex items-center justify-between gap-4 text-sm">
-        <Link href="/login" className="text-primary hover:underline">
-          &larr; Back to sign in
-        </Link>
-        <Link href="/privacy-policy" className="text-primary hover:underline">
-          Privacy Policy
-        </Link>
-      </div>
-
-      <div className="mb-8 border-b pb-6">
-        <h1 className="text-4xl font-bold tracking-tight text-primary mb-2">
-          Terms and Conditions
-        </h1>
-        <p className="text-muted-foreground text-lg">
-          {BRAND.productName} ({SERVICE_HOST}) — operated by {CONTROLLER_NAME}
-        </p>
-        <p className="text-sm text-muted-foreground mt-4">
-          Last updated: {LAST_UPDATED}
-        </p>
-      </div>
-
-      <div className="space-y-8 text-foreground leading-relaxed">
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            1. Agreement to Terms
-          </h2>
+  const sections = [
+    {
+      id: "agreement",
+      title: "Agreement to Terms",
+      summary:
+        "Who these Terms apply to and what using the Service means for you.",
+      icon: Scale,
+      content: (
+        <>
           <p>
             By accessing or using the {BRAND.productName} Learning Management
-            System available at {SERVICE_HOST} (the &quot;Service&quot;), you
-            agree to be bound by these Terms and Conditions and our{" "}
-            <Link
-              href="/privacy-policy"
-              className="text-primary hover:underline"
-            >
-              Privacy Policy
-            </Link>
-            . These terms apply to all visitors, prospective applicants,
-            students, instructors, and authorized administrative staff. If you
-            do not agree to these terms, do not access or use the Service.
+            System available at {profile.serviceHost} (the &quot;Service&quot;),
+            you agree to be bound by these Terms and Conditions and our{" "}
+            <Link href="/privacy-policy">Privacy Policy</Link>. These terms
+            apply to all visitors, prospective applicants, students,
+            instructors, and authorized administrative staff. If you do not
+            agree to these terms, do not access or use the Service.
           </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            2. Accounts, Roles &amp; Security
-          </h2>
-          <p className="mb-3">
+          <LegalCallout icon={Handshake} title="Using the Service">
+            <p>
+              Accessing or using the Service means you accept these Terms and
+              our Privacy Policy. If you use the Service on behalf of an
+              institute, you confirm you are authorised to do so.
+            </p>
+          </LegalCallout>
+        </>
+      ),
+    },
+    {
+      id: "accounts-roles-security",
+      title: "Accounts, Roles & Security",
+      summary:
+        "Account provisioning, credential responsibility, RBAC boundaries and incident reporting.",
+      icon: LockKeyhole,
+      content: (
+        <>
+          <p>
             Access to the staff dashboard and student portal requires an account
             provisioned by the institute administrator.
           </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <ul>
             <li>
               You must provide accurate, complete, and up-to-date account
               information.
@@ -86,41 +191,47 @@ export default function TermsAndConditions() {
               unauthorized access or a compromised password.
             </li>
           </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            3. Admissions, Enrollments &amp; Academic Records
-          </h2>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
-            <li>
-              Submitting an enquiry through the public lead form (
-              <code className="text-sm bg-muted px-1.5 py-0.5 rounded">/l</code>
-              ) or any connected channel expresses interest only and does not
-              guarantee admission or enrollment.
-            </li>
-            <li>
-              Program availability, batch schedules, instructors, course
-              content, and grading policies are determined and updated by the
-              institute.
-            </li>
-            <li>
-              Students are responsible for reviewing enrolled courses, exam
-              schedules, and grade records shown in the Student Portal and
-              promptly reporting any discrepancies.
-            </li>
-          </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            4. Fees, Invoices &amp; Payments
-          </h2>
-          <p className="mb-3">
+        </>
+      ),
+    },
+    {
+      id: "admissions-enrollments-records",
+      title: "Admissions, Enrollments & Academic Records",
+      summary:
+        "Enquiries do not guarantee admission; institute policies and student responsibilities.",
+      icon: BookOpenCheck,
+      content: (
+        <ul>
+          <li>
+            Submitting an enquiry through the public lead form (
+            <code>/l</code>) or any connected channel expresses interest only
+            and does not guarantee admission or enrollment.
+          </li>
+          <li>
+            Program availability, batch schedules, instructors, course content,
+            and grading policies are determined and updated by the institute.
+          </li>
+          <li>
+            Students are responsible for reviewing enrolled courses, exam
+            schedules, and grade records shown in the Student Portal and
+            promptly reporting any discrepancies.
+          </li>
+        </ul>
+      ),
+    },
+    {
+      id: "fees-invoices-payments",
+      title: "Fees, Invoices & Payments",
+      summary:
+        "How tuition and installment plans are set, recorded, verified and followed up.",
+      icon: Wallet,
+      content: (
+        <>
+          <p>
             Course fees, installment plans, due dates, and payment terms are set
             by the institute.
           </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <ul>
             <li>
               Fee balances, receipts, and payment histories recorded in{" "}
               {BRAND.productName} serve as the institute&apos;s administrative
@@ -137,21 +248,23 @@ export default function TermsAndConditions() {
               institute policy.
             </li>
           </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            5. Certificates &amp; Public Verification
-          </h2>
-          <p className="mb-3">
+        </>
+      ),
+    },
+    {
+      id: "certificates-verification",
+      title: "Certificates & Public Verification",
+      summary:
+        "Verification codes, certificate validity and prohibitions on forgery or misrepresentation.",
+      icon: BadgeCheck,
+      content: (
+        <>
+          <p>
             Digital certificates issued through {BRAND.productName} include a
             unique verification code and QR code accessible at{" "}
-            <code className="text-sm bg-muted px-1.5 py-0.5 rounded">
-              /verify/[code]
-            </code>
-            .
+            <code>/verify/[code]</code>.
           </p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <ul>
             <li>
               Certificates remain valid only while marked active in the
               Service. The institute may revoke or reissue a certificate if
@@ -162,29 +275,47 @@ export default function TermsAndConditions() {
               verification code is strictly prohibited.
             </li>
           </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            6. Third-Party Integrations (Moodle &amp; Messaging)
-          </h2>
-          <p>
-            {BRAND.productName} integrates with external services configured by
-            the institute, including Moodle LMS (for course delivery, enrollment
-            sync, and grade sync), email servers (SMTP), SMS gateways (TextLK),
-            WhatsApp Cloud API, Telegram Bot API, and Meta Lead Ads. Your use of
-            those external platforms is also subject to their respective terms
-            and privacy policies. We are not responsible for outages or changes
-            in third-party services outside our control.
-          </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            7. Acceptable Use
-          </h2>
-          <p className="mb-3">You agree not to use the Service:</p>
-          <ul className="list-disc pl-6 space-y-2 marker:text-primary">
+          <LegalCallout
+            icon={BadgeCheck}
+            tone="orange"
+            title="Check certificates at the source"
+          >
+            <p>
+              Anyone relying on a certificate should confirm its current status
+              through the official verification link before acting on it.
+            </p>
+          </LegalCallout>
+        </>
+      ),
+    },
+    {
+      id: "third-party-integrations",
+      title: "Third-Party Integrations (Moodle & Messaging)",
+      summary:
+        "External platforms configured by the institute and the limits of our responsibility for them.",
+      icon: Plug,
+      content: (
+        <p>
+          {BRAND.productName} integrates with external services configured by
+          the institute, including Moodle LMS (for course delivery, enrollment
+          sync, and grade sync), email servers (SMTP), SMS gateways (TextLK),
+          WhatsApp Cloud API, Telegram Bot API, and Meta Lead Ads. Your use of
+          those external platforms is also subject to their respective terms
+          and privacy policies. We are not responsible for outages or changes in
+          third-party services outside our control.
+        </p>
+      ),
+    },
+    {
+      id: "acceptable-use",
+      title: "Acceptable Use",
+      summary:
+        "Prohibited activity including spam, malware, scraping, permission bypass and impersonation.",
+      icon: Ban,
+      content: (
+        <>
+          <p>You agree not to use the Service:</p>
+          <ul>
             <li>
               In violation of any applicable Sri Lankan or international law or
               regulation.
@@ -207,94 +338,165 @@ export default function TermsAndConditions() {
               other entity.
             </li>
           </ul>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            8. Intellectual Property &amp; Uploaded Content
-          </h2>
+        </>
+      ),
+    },
+    {
+      id: "intellectual-property",
+      title: "Intellectual Property & Uploaded Content",
+      summary:
+        "Ownership of the platform versus institute-uploaded course materials and records.",
+      icon: Copyright,
+      content: (
+        <p>
+          The {BRAND.productName} software, interface design, branding, and
+          underlying technology remain the property of {profile.controllerName}{" "}
+          and its licensors. Course materials, student records, and documents
+          uploaded by the institute remain the property of the institute or
+          their respective owners. You grant the Service only the limited right
+          required to store, process, back up, and display such content to
+          deliver the LMS.
+        </p>
+      ),
+    },
+    {
+      id: "suspension-termination",
+      title: "Suspension & Termination",
+      summary:
+        "When access can be suspended or revoked and what happens to retained records.",
+      icon: UserX,
+      content: (
+        <p>
+          The institute or {profile.controllerName} may suspend or revoke access
+          immediately if you breach these Terms, compromise security, misuse
+          student data, or cease to be affiliated with the institute. Upon
+          termination, active sessions are revoked and access to private
+          dashboards and portals ends, subject to record retention described in
+          our Privacy Policy.
+        </p>
+      ),
+    },
+    {
+      id: "disclaimer-liability",
+      title: "Disclaimer & Limitation of Liability",
+      summary:
+        "Availability expectations and the limits of liability to the extent permitted by law.",
+      icon: AlertTriangle,
+      content: (
+        <>
           <p>
-            The {BRAND.productName} software, interface design, branding, and
-            underlying technology remain the property of {CONTROLLER_NAME} and its
-            licensors. Course materials, student records, and documents uploaded
-            by the institute remain the property of the institute or their
-            respective owners. You grant the Service only the limited right
-            required to store, process, back up, and display such content to
-            deliver the LMS.
-          </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            9. Suspension &amp; Termination
-          </h2>
-          <p>
-            The institute or {CONTROLLER_NAME} may suspend or revoke access
-            immediately if you breach these Terms, compromise security, misuse
-            student data, or cease to be affiliated with the institute. Upon
-            termination, active sessions are revoked and access to private
-            dashboards and portals ends, subject to record retention described
-            in our Privacy Policy.
-          </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            10. Disclaimer &amp; Limitation of Liability
-          </h2>
-          <p className="mb-3">
             The Service is provided on an &quot;AS IS&quot; and &quot;AS
-            AVAILABLE&quot; basis. We do not guarantee uninterrupted,
-            error-free availability, including during scheduled maintenance or
-            third-party outages.
+            AVAILABLE&quot; basis. We do not guarantee uninterrupted, error-free
+            availability, including during scheduled maintenance or third-party
+            outages.
           </p>
           <p>
-            To the maximum extent permitted by law, neither {CONTROLLER_NAME}{" "}
-            nor its directors, employees, or affiliates shall be liable for any
-            indirect, incidental, special, consequential, or punitive damages,
-            including loss of data, revenue, or goodwill, arising from your use
-            of or inability to use the Service.
+            To the maximum extent permitted by law, neither{" "}
+            {profile.controllerName} nor its directors, employees, or affiliates
+            shall be liable for any indirect, incidental, special,
+            consequential, or punitive damages, including loss of data, revenue,
+            or goodwill, arising from your use of or inability to use the
+            Service.
           </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            11. Governing Law
-          </h2>
+          <LegalCallout
+            icon={AlertTriangle}
+            tone="red"
+            title="Non-excludable liability"
+          >
+            <p>
+              Nothing in these Terms excludes or limits liability that cannot
+              lawfully be excluded or limited under applicable law.
+            </p>
+          </LegalCallout>
+        </>
+      ),
+    },
+    {
+      id: "governing-law",
+      title: "Governing Law",
+      summary:
+        "Sri Lankan law governs these Terms, with severability for unenforceable provisions.",
+      icon: Gavel,
+      content: (
+        <>
           <p>
             These Terms shall be governed by and construed in accordance with
             the laws of Sri Lanka, without regard to conflict-of-law principles.
           </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            12. Changes to Terms
-          </h2>
           <p>
-            We may revise these Terms from time to time. Updates will be posted
-            on this page with a revised &quot;Last updated&quot; date. Continued
-            use of the Service after changes take effect constitutes acceptance
-            of the updated Terms.
+            If any provision of these Terms is found to be unenforceable or
+            invalid, the remaining provisions will continue in full force and
+            effect.
           </p>
-        </section>
-
-        <section className="bg-card text-card-foreground p-6 rounded-lg shadow-sm border border-border">
-          <h2 className="text-2xl font-semibold mb-4 text-primary">
-            13. Contact Us
-          </h2>
+        </>
+      ),
+    },
+    {
+      id: "changes-to-terms",
+      title: "Changes to Terms",
+      summary:
+        "How revisions are published and what continued use after changes means.",
+      icon: RefreshCw,
+      content: (
+        <p>
+          We may revise these Terms from time to time. Updates will be posted on
+          this page with a revised &quot;Last updated&quot; date. Continued use
+          of the Service after changes take effect constitutes acceptance of the
+          updated Terms.
+        </p>
+      ),
+    },
+    {
+      id: "contact-us",
+      title: "Contact Us",
+      summary: "How to reach us with questions about these Terms.",
+      icon: Mail,
+      content: (
+        <>
           <p>
             Questions about these Terms can be sent to{" "}
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
-              className="text-primary hover:underline"
-            >
-              {SUPPORT_EMAIL}
+            <a href={`mailto:${profile.supportEmail}`}>
+              {profile.supportEmail}
             </a>
             .
           </p>
-        </section>
-      </div>
-    </div>
+          <LegalFacts
+            items={[
+              {
+                label: "Operator",
+                value: profile.controllerName,
+                icon: Building2,
+              },
+              {
+                label: "Service",
+                value: `${BRAND.productName} (${profile.serviceHost})`,
+                icon: Globe2,
+              },
+              {
+                label: "Support email",
+                value: profile.supportEmail,
+                href: `mailto:${profile.supportEmail}`,
+                icon: Mail,
+              },
+            ]}
+          />
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <LegalDocument
+      title="Terms & Conditions"
+      eyebrow="Terms of use & service"
+      subtitle={`The rules for accessing and using ${BRAND.productName}, including accounts, enrolments, fees, certificates, integrations, acceptable use, and liability.`}
+      icon={ScrollText}
+      profile={profile}
+      appliesTo="Visitors, applicants, students, instructors & staff"
+      highlights={highlights}
+      sections={sections}
+      related={related}
+      structuredData={structuredData}
+    />
   );
 }

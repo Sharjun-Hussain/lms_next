@@ -660,6 +660,26 @@
   text-underline-offset: 4px;
 }
 
+.au-trust {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--track);
+  color: var(--mut);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.au-trust svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--good);
+}
+
 .au-who {
   display: inline-flex;
   align-items: center;

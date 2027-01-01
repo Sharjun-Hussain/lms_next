@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -236,6 +237,10 @@ function LoginForm() {
           {step === 1 && (
             <div className={stepClass}>
               <h1>Log in</h1>
+              <p className="au-lead">
+                Use your institute email to access admissions, academics, fees,
+                and certificates.
+              </p>
               <AuthField
                 control={form.control}
                 name="email"
@@ -263,6 +268,9 @@ function LoginForm() {
           {step === 2 && (
             <div className={stepClass}>
               <h1>Your password</h1>
+              <p className="au-lead">
+                Confirm your password to open your dashboard.
+              </p>
               <AccountChip email={emailValue} />
               {/* Tells password managers which account this password is for. */}
               <input
@@ -304,6 +312,14 @@ function LoginForm() {
           )}
         </form>
       </Form>
+
+      {!isRedirecting && (
+        <p className="au-trust">
+          <LockKeyhole aria-hidden="true" />
+          Secure institute access with role-based permissions and encrypted
+          sessions.
+        </p>
+      )}
     </AuthLayout>
   );
 }

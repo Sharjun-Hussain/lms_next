@@ -1,4 +1,12 @@
 import { BRAND } from "@/config/brand";
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_KEYWORDS,
+  DEFAULT_OG_IMAGE,
+  DEFAULT_TITLE,
+  getSiteUrl,
+  SITE_AUTHOR,
+} from "@/lib/seo";
 import "./globals.css";
 import localFont from "next/font/local";
 import ClientShell from "./client-shell";
@@ -11,17 +19,15 @@ const plusJakarta = localFont({
 });
 
 const resolveMetadataBase = () => {
-  const raw = process.env.NEXT_PUBLIC_APP_URL || "https://lms.inzeedo.lk";
   try {
-    return new URL(raw);
+    return new URL(getSiteUrl());
   } catch {
     return new URL("https://lms.inzeedo.lk");
   }
 };
 
-const defaultTitle = `${BRAND.productName} — ${BRAND.tagline}`;
-const defaultDescription = `${BRAND.productName} is an all-in-one Learning Management System for managing admissions leads, sales pipelines, courses, batches, student enrollments, fees, exams, certificates, communications, and Moodle synchronization.`;
-const authorName = BRAND.companyName || BRAND.name;
+const defaultTitle = DEFAULT_TITLE;
+const defaultDescription = DEFAULT_DESCRIPTION;
 
 export const metadata = {
   metadataBase: resolveMetadataBase(),
@@ -31,23 +37,10 @@ export const metadata = {
   },
   description: defaultDescription,
   applicationName: BRAND.productName,
-  keywords: [
-    "LMS",
-    "Learning Management System",
-    "education management",
-    "student management",
-    "admissions CRM",
-    "course management",
-    "batch scheduling",
-    "fee management",
-    "exams and grades",
-    "certificate verification",
-    "Moodle integration",
-    BRAND.productName,
-  ],
-  authors: [{ name: authorName }],
-  creator: authorName,
-  publisher: authorName,
+  keywords: DEFAULT_KEYWORDS,
+  authors: [{ name: SITE_AUTHOR }],
+  creator: SITE_AUTHOR,
+  publisher: SITE_AUTHOR,
   category: "education",
   referrer: "strict-origin-when-cross-origin",
   formatDetection: {
@@ -70,11 +63,13 @@ export const metadata = {
     siteName: BRAND.productName,
     title: defaultTitle,
     description: defaultDescription,
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: defaultTitle,
     description: defaultDescription,
+    images: [DEFAULT_OG_IMAGE],
   },
   robots: {
     index: true,
