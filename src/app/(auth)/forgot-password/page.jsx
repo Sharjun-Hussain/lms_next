@@ -6,21 +6,24 @@ import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AuthButton, AuthField } from "@/components/auth/AuthKit";
+import { AuthAlert, AuthButton, AuthField } from "@/components/auth/AuthKit";
 import AuthLayout from "@/components/auth/AuthLayout";
 import { Form } from "@/components/ui/form";
+import api from "@/lib/axios";
 
 // --- Schema ---
 const formSchema = z.object({
   email: z
     .string()
-    .email({ message: "Please enter a valid email address." })
-    .trim(),
+    .trim()
+    .min(1, { message: "Email is required." })
+    .email({ message: "Please enter a valid email address." }),
 });
 
 export default function ForgotPasswordPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState("");
 
   const form = useForm({
     resolver: zodResolver(formSchema),
@@ -29,25 +32,28 @@ export default function ForgotPasswordPage() {
 
   const onSubmit = useCallback(async (values) => {
     setIsLoading(true);
+    setError("");
 
     try {
-      const api = (await import("@/lib/axios")).default;
-      await api.post("/auth/forgot-password", { email: values.email });
+      await api.post("/auth/forgot-password", { email: values.email.trim() });
 
       setIsSuccess(true);
-      toast.success("Success! Check your email for further instructions.");
-    } catch (error) {
-      console.error("Forgot password error:", error);
+      toast.success("Check your email for further instructions.");
+    } catch (err) {
       const errorMessage =
-        error.response?.data?.message ||
+        err.response?.data?.message ||
         "Something went wrong. Please try again.";
+      setError(errorMessage);
       toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  const handleRetry = useCallback(() => setIsSuccess(false), []);
+  const handleRetry = useCallback(() => {
+    setError("");
+    setIsSuccess(false);
+  }, []);
 
   return (
     <AuthLayout
@@ -61,8 +67,8 @@ export default function ForgotPasswordPage() {
         <output key="sent" className="au-step">
           <h1>Check your email</h1>
           <p className="au-lead">
-            We sent a reset link to <b>{form.getValues("email")}</b>. Not there?
-            Look in your spam folder.
+            If an account exists for <b>{form.getValues("email")}</b>, we sent
+            a password reset link. Not there? Look in your spam folder.
           </p>
           <div className="au-nav">
             <button type="button" className="au-link" onClick={handleRetry}>
@@ -78,6 +84,11 @@ export default function ForgotPasswordPage() {
           <form className="au-step" onSubmit={form.handleSubmit(onSubmit)}>
             <h1>Forgot your password?</h1>
             <p className="au-lead">We&apos;ll email you a link to reset it.</p>
+            {error && (
+              <AuthAlert title="Couldn't send reset link">
+                {error}
+              </AuthAlert>
+            )}
             <AuthField
               control={form.control}
               name="email"

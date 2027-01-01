@@ -2,14 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AuthButton, AuthField } from "@/components/auth/AuthKit";
+import { AuthAlert, AuthButton, AuthField } from "@/components/auth/AuthKit";
 import AuthLayout from "@/components/auth/AuthLayout";
 import { Form } from "@/components/ui/form";
+import api from "@/lib/axios";
 
 // Zod schema for password validation
 const formSchema = z
@@ -25,59 +26,97 @@ const formSchema = z
   });
 
 export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ResetPasswordContent />
+    </Suspense>
+  );
+}
+
+function ResetPasswordContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState("");
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token");
 
   const form = useForm({
     resolver: zodResolver(formSchema),
     defaultValues: { password: "", confirmPassword: "" },
   });
 
-  const searchParams =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search)
-      : null;
-  const token = searchParams?.get("token");
+  // After a successful reset, send the user to login after a short beat.
+  useEffect(() => {
+    if (!isSuccess) return;
+    const timer = setTimeout(() => router.push("/login"), 3000);
+    return () => clearTimeout(timer);
+  }, [isSuccess, router]);
 
   const onSubmit = useCallback(
     async (values) => {
       if (!token) {
-        toast.error("Invalid or missing reset token.");
+        const message = "Invalid or missing reset token.";
+        setError(message);
+        toast.error(message);
         return;
       }
 
       setIsLoading(true);
+      setError("");
 
       try {
-        const api = (await import("@/lib/axios")).default;
         await api.post("/auth/reset-password", {
           token,
           password: values.password,
         });
 
         setIsSuccess(true);
-        toast.success("Password Updated Successfully");
-
-        setTimeout(() => {
-          router.push("/login");
-        }, 3000);
-      } catch (error) {
-        console.error("Reset password error:", error);
+        toast.success("Password updated successfully");
+      } catch (err) {
         const errorMessage =
-          error.response?.data?.message ||
+          err.response?.data?.message ||
           "Failed to reset password. The link may have expired.";
+        setError(errorMessage);
         toast.error(errorMessage);
       } finally {
         setIsLoading(false);
       }
     },
-    [router, token],
+    [token],
   );
 
   const handleLoginClick = useCallback(() => router.push("/login"), [router]);
 
   const typed = form.watch("password").length;
+
+  if (!token) {
+    return (
+      <AuthLayout
+        scene={{
+          progress: 0.33,
+          lights: 0,
+          headline: "This link looks incomplete.",
+        }}
+      >
+        <output key="missing-token" className="au-step">
+          <h1>Reset link missing</h1>
+          <p className="au-lead">
+            Open the full link from your password reset email, or request a
+            fresh one below.
+          </p>
+          <div className="au-nav">
+            <Link href="/login" className="au-link">
+              Back to login
+            </Link>
+            <Link href="/forgot-password" className="au-btn">
+              Request new link
+            </Link>
+          </div>
+        </output>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -91,7 +130,10 @@ export default function ResetPasswordPage() {
       {isSuccess ? (
         <output key="done" className="au-step">
           <h1>Password changed</h1>
-          <p className="au-lead">Taking you to login</p>
+          <p className="au-lead">
+            Your password was reset and other sessions were signed out. Taking
+            you to login...
+          </p>
           <div className="au-nav">
             <AuthButton type="button" onClick={handleLoginClick}>
               Log in now
@@ -102,6 +144,9 @@ export default function ResetPasswordPage() {
         <Form {...form}>
           <form className="au-step" onSubmit={form.handleSubmit(onSubmit)}>
             <h1>New password</h1>
+            {error && (
+              <AuthAlert title="Couldn't reset password">{error}</AuthAlert>
+            )}
             <AuthField
               control={form.control}
               name="password"
@@ -117,6 +162,12 @@ export default function ResetPasswordPage() {
               type="password"
               autoComplete="new-password"
             />
+            <p className="au-swap">
+              Link expired?{" "}
+              <Link href="/forgot-password" className="au-link">
+                Request a new one
+              </Link>
+            </p>
             <div className="au-nav">
               <Link href="/login" className="au-link">
                 Cancel
