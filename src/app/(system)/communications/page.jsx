@@ -53,6 +53,12 @@ import { io } from "socket.io-client";
 import { toast } from "sonner";
 import { BlockContactModal } from "@/components/communications/BlockContactModal";
 import { CallLogsPanel } from "@/components/communications/CallLogsPanel";
+import {
+  AttachmentMenu,
+  AttachmentPreviewBar,
+  ImageLightbox,
+  MessageMediaView,
+} from "@/components/communications/ChatAttachmentTray";
 import { ComposeMessageModal } from "@/components/communications/ComposeMessageModal";
 import { ConvertToLeadModal } from "@/components/communications/ConvertToLeadModal";
 import { LinkContactModal } from "@/components/communications/LinkContactModal";
@@ -215,7 +221,13 @@ export default function CommunicationsPage() {
   const [loadingThread, setLoadingThread] = useState(false);
   const [reply, setReply] = useState("");
   const [replySubject, setReplySubject] = useState("");
-  useUnsavedChanges(Boolean(reply.trim() || replySubject.trim()));
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [attachment, setAttachment] = useState(null);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState(null);
+  const threadEndRef = useRef(null);
+  const tplSelectTriggerRef = useRef(null);
+  useUnsavedChanges(Boolean(reply.trim() || replySubject.trim() || attachment));
   const [composerMode, setComposerMode] = useState("reply"); // reply | note
   const [noteMentions, setNoteMentions] = useState([]);
   const [replyTemplateKey, setReplyTemplateKey] = useState("");
@@ -542,9 +554,72 @@ export default function CommunicationsPage() {
     };
   }, [token, canView, loadInbox, loadMeta]);
 
+  const clearAttachment = useCallback(() => {
+    setAttachment((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+  }, []);
+
+  const uploadAttachment = useCallback(
+    async (file) => {
+      if (!selectedConv || !file) return;
+      if (file.size > 16 * 1024 * 1024) {
+        flash("error", "File is too large (max 16 MB).");
+        return;
+      }
+      setUploadingAttachment(true);
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await api.post(
+          `/communications/conversations/${selectedConv.id}/attachments`,
+          fd,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "multipart/form-data",
+            },
+          },
+        );
+        const data = res.data?.data;
+        if (data?.media_url) {
+          const previewUrl = file.type?.startsWith("image/")
+            ? URL.createObjectURL(file)
+            : null;
+          setAttachment((prev) => {
+            if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+            return { ...data, previewUrl };
+          });
+        }
+      } catch (err) {
+        flash(
+          "error",
+          err.response?.data?.message || "Could not upload attachment.",
+        );
+      } finally {
+        setUploadingAttachment(false);
+      }
+    },
+    [selectedConv, token, flash],
+  );
+
+  // Auto-scroll chat thread smoothly to bottom when messages change
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll trigger depends on thread length and active conversation
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [thread.length, selectedConv?.id]);
+
+  // Clear staged attachment when switching conversations
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset staged attachment on conversation switch
+  useEffect(() => {
+    clearAttachment();
+    setAttachMenuOpen(false);
+  }, [selectedConv?.id, clearAttachment]);
+
   const sendReply = async (e) => {
     e?.preventDefault?.();
-    if (!selectedConv || !reply.trim()) return;
+    if (!selectedConv || (!reply.trim() && !attachment)) return;
     setSendingReply(true);
     try {
       const isInternal = composerMode === "note";
@@ -559,6 +634,11 @@ export default function CommunicationsPage() {
           is_internal: isInternal,
           mentions: isInternal ? noteMentions : [],
           template_key: !isInternal && replyTemplateKey ? replyTemplateKey : undefined,
+          media_url: attachment?.media_url || undefined,
+          media_type: attachment?.media_type || undefined,
+          media_kind: attachment?.media_kind || undefined,
+          file_name: attachment?.file_name || undefined,
+          file_size: attachment?.file_size || undefined,
         },
         auth(),
       );
@@ -566,9 +646,10 @@ export default function CommunicationsPage() {
       setReplySubject("");
       setNoteMentions([]);
       setReplyTemplateKey("");
-      flash("success", isInternal ? "Internal note posted (team only)." : "Reply sent.");
+      clearAttachment();
+      flash("success", isInternal ? "Internal note posted (team only)." : attachment ? "Attachment sent." : "Reply sent.");
       await openConversation(selectedConv);
-      await Promise.all([loadInbox(), loadOutbox(), loadMeta()]);
+      await Promise.all([loadInbox({ silent: true }), loadOutbox(), loadMeta()]);
     } catch (err) {
       flash("error", err.response?.data?.message || "Could not send message.");
     } finally {
@@ -1156,7 +1237,8 @@ export default function CommunicationsPage() {
               <StudioSection
                 index={2}
                 noPadding
-                className="flex h-[calc(100vh-172px)] min-h-[600px] flex-col"
+                className="flex h-[calc(100vh-204px)] min-h-[460px] flex-col"
+                bodyClassName="flex min-h-0 flex-1 flex-col"
               >
                 <div className="flex items-center gap-2 border-b border-border p-3">
                   <div className="relative min-w-0 flex-1">
@@ -1292,7 +1374,8 @@ export default function CommunicationsPage() {
               <StudioSection
                 index={3}
                 noPadding
-                className="flex h-[calc(100vh-172px)] min-h-[600px] flex-col"
+                className="flex h-[calc(100vh-204px)] min-h-[460px] flex-col"
+                bodyClassName="flex min-h-0 flex-1 flex-col"
               >
                 {!selectedConv ? (
                   <div className="m-auto flex flex-col items-center gap-3 p-8 text-center">
@@ -1566,7 +1649,7 @@ export default function CommunicationsPage() {
                     )}
 
                     {/* Thread Stream */}
-                    <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-muted/20 p-4">
+                    <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-muted/20 p-4">
                       {loadingThread ? (
                         <div className="m-auto">
                           <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -1598,7 +1681,13 @@ export default function CommunicationsPage() {
                                   Internal Note (Team only)
                                   {msg.is_flagged && <Flag className="size-3 fill-amber-500 text-amber-500" />}
                                 </div>
-                                <div className="whitespace-pre-wrap break-words">{msg.body}</div>
+                                <MessageMediaView
+                                  msg={msg}
+                                  apiOrigin={API_ORIGIN}
+                                  isOut={false}
+                                  onOpenImage={(src, name) => setLightboxImage({ src, name })}
+                                />
+                                {msg.body && <div className="whitespace-pre-wrap break-words">{msg.body}</div>}
                                 <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-amber-700/80 dark:text-amber-300/80 tabular-nums">
                                   {msg.sender?.name && <span>{msg.sender.name} ·</span>}
                                   <span>{new Date(msg.created_at).toLocaleString()}</span>
@@ -1652,7 +1741,8 @@ export default function CommunicationsPage() {
                             <div
                               key={msg.id}
                               className={cn(
-                                "group relative max-w-[78%] rounded-2xl px-4 py-2.5 text-[13px] leading-5 shadow-xs",
+                                studioMotion.msgBubble,
+                                "group relative max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 shadow-xs",
                                 isOut
                                   ? "self-end rounded-br-sm bg-[#6a2ff0] text-white"
                                   : "self-start rounded-bl-sm border border-border bg-card text-foreground",
@@ -1664,7 +1754,13 @@ export default function CommunicationsPage() {
                                   <Flag className="size-2.5 fill-current" /> Flagged
                                 </div>
                               )}
-                              <div className="whitespace-pre-wrap break-words">{msg.body}</div>
+                              <MessageMediaView
+                                msg={msg}
+                                apiOrigin={API_ORIGIN}
+                                isOut={isOut}
+                                onOpenImage={(src, name) => setLightboxImage({ src, name })}
+                              />
+                              {msg.body && <div className="whitespace-pre-wrap break-words">{msg.body}</div>}
                               <div
                                 className={cn(
                                   "mt-1 flex items-center gap-1.5 text-[10px] tabular-nums",
@@ -1701,14 +1797,15 @@ export default function CommunicationsPage() {
                           );
                         })
                       )}
+                      <div ref={threadEndRef} />
                     </div>
 
-                    {/* Dual-mode Composer (Reply vs Internal Note) */}
+                    {/* Dual-mode Composer pinned solidly at bottom (WhatsApp style) */}
                     {canCreate && (
                       <form
                         onSubmit={sendReply}
                         className={cn(
-                          "flex flex-col gap-2 border-t border-border p-3.5 transition-colors",
+                          "shrink-0 flex flex-col gap-2 border-t border-border px-3.5 py-3 transition-colors",
                           composerMode === "note"
                             ? "bg-amber-50/70 dark:bg-amber-500/10"
                             : "bg-card",
@@ -1757,7 +1854,7 @@ export default function CommunicationsPage() {
                                   }
                                 }}
                               >
-                                <SelectTrigger className="h-7 w-48 text-[11px]">
+                                <SelectTrigger ref={tplSelectTriggerRef} className="h-7 w-48 text-[11px]">
                                   <SelectValue placeholder="Insert template..." />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1833,25 +1930,64 @@ export default function CommunicationsPage() {
                           />
                         )}
 
-                        <div className="flex gap-2">
+                        <AttachmentPreviewBar
+                          attachment={attachment}
+                          uploading={uploadingAttachment}
+                          onRemove={clearAttachment}
+                        />
+
+                        <div className="flex items-center gap-2">
+                          <AttachmentMenu
+                            open={attachMenuOpen}
+                            onToggle={() => setAttachMenuOpen((o) => !o)}
+                            onClose={() => setAttachMenuOpen(false)}
+                            disabled={composerMode === "reply" && selectedConv.is_blocked}
+                            uploading={uploadingAttachment}
+                            onPickFile={uploadAttachment}
+                            hasTemplates={composerMode === "reply" && replyTemplates.length > 0}
+                            onOpenTemplates={() => tplSelectTriggerRef.current?.click()}
+                          />
                           <Input
+                            className="h-10"
                             disabled={composerMode === "reply" && selectedConv.is_blocked}
                             placeholder={
                               composerMode === "note"
                                 ? "Write an internal note (visible only to staff)..."
                                 : selectedConv.is_blocked
                                   ? "Unblock contact to send replies..."
-                                  : `Reply via ${selectedConv.channel}...`
+                                  : attachment
+                                    ? "Add a caption (optional)..."
+                                    : `Reply via ${selectedConv.channel}...`
                             }
                             value={reply}
                             onChange={(e) => setReply(e.target.value)}
+                            onPaste={(e) => {
+                              const items = e.clipboardData?.items;
+                              if (!items) return;
+                              for (const item of items) {
+                                if (item.kind === "file") {
+                                  const f = item.getAsFile();
+                                  if (f) {
+                                    e.preventDefault();
+                                    uploadAttachment(f);
+                                    break;
+                                  }
+                                }
+                              }
+                            }}
                           />
                           <Button
                             type="submit"
-                            className={cn(composerMode === "note" && "bg-amber-600 text-white hover:bg-amber-700")}
+                            className={cn(
+                              "h-10 shrink-0 px-4 transition-transform active:scale-95",
+                              composerMode === "note"
+                                ? "bg-amber-600 text-white hover:bg-amber-700"
+                                : "bg-[#6a2ff0] text-white hover:bg-[#5a22db]",
+                            )}
                             disabled={
                               sendingReply
-                              || !reply.trim()
+                              || uploadingAttachment
+                              || (!reply.trim() && !attachment)
                               || (composerMode === "reply" && selectedConv.is_blocked)
                             }
                           >
@@ -2490,6 +2626,11 @@ export default function CommunicationsPage() {
           flash("success", "Contact blocked & moved to Blocked / Spam.");
           Promise.all([loadInbox(), loadMeta()]);
         }}
+      />
+
+      <ImageLightbox
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
       />
     </div>
   );

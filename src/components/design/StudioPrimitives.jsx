@@ -195,6 +195,7 @@ export function StudioSection({
   tone = "violet",
   actions,
   className,
+  bodyClassName,
   noPadding = false,
   children,
 }) {
@@ -226,7 +227,7 @@ export function StudioSection({
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={noPadding ? "" : "p-6"}>{children}</div>
+      <div className={cn(noPadding ? "" : "p-6", bodyClassName)}>{children}</div>
     </section>
   );
 }
