@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/common/ConfirmDialogProvider";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,8 @@ export function PipelineSettingsPanel({ token }) {
   const [newStageName, setNewStageName] = useState("");
   const [newStageProb, setNewStageProb] = useState("50");
   const [newStageType, setNewStageType] = useState("open");
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
 
   const flash = useCallback((type, text) => {
     if (!text) return;
@@ -123,6 +126,7 @@ export function PipelineSettingsPanel({ token }) {
         auth(),
       );
       flash("success", "Pipeline saved.");
+      setDirty(false);
       await loadPipelines(selected.id);
     } catch (err) {
       flash("error", err.response?.data?.message || "Could not update pipeline.");
@@ -181,6 +185,7 @@ export function PipelineSettingsPanel({ token }) {
       );
       setNewStageName("");
       flash("success", "Stage added.");
+      setDirty(false);
       await loadPipelines(selected.id);
     } catch (err) {
       flash("error", err.response?.data?.message || "Could not add stage.");
@@ -241,7 +246,11 @@ export function PipelineSettingsPanel({ token }) {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div
+      className="flex flex-col gap-5"
+      onInputCapture={() => setDirty(true)}
+      onChangeCapture={() => setDirty(true)}
+    >
       <div className="rounded-xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>

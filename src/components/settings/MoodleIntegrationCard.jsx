@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePermission } from "@/hooks/use-permission";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import api from "@/lib/axios";
 
 const MASK = "********";
@@ -68,6 +69,8 @@ export function MoodleIntegrationCard() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [reconciling, setReconciling] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
 
   const authHeaders = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
@@ -145,6 +148,7 @@ export function MoodleIntegrationCard() {
         false,
       );
       toast.success("Moodle settings saved securely (secrets encrypted with AES-256-GCM).");
+      setDirty(false);
       await loadAll();
     } catch (err) {
       toast.error(err.response?.data?.message || "Could not save Moodle settings.");
@@ -193,7 +197,7 @@ export function MoodleIntegrationCard() {
   }
 
   return (
-    <div className="flex flex-col gap-5 max-w-4xl">
+    <div className="flex w-full flex-col gap-5">
       <div
         style={{ "--i": 1 }}
         className={cn(
@@ -266,7 +270,12 @@ export function MoodleIntegrationCard() {
         )}
 
         {canManage && (
-          <form onSubmit={handleSave} className="flex flex-col gap-4 pt-2">
+          <form
+            onSubmit={handleSave}
+            onInputCapture={() => setDirty(true)}
+            onChangeCapture={() => setDirty(true)}
+            className="flex flex-col gap-4 pt-2"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <Label htmlFor={baseUrlId}>Moodle Base URL</Label>

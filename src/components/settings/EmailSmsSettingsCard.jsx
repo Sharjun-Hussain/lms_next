@@ -5,6 +5,7 @@ import {
   Mail,
   MessageSquare,
   Save,
+  Send,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -44,6 +45,9 @@ export function EmailSmsSettingsCard({ token }) {
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState("");
+  const [testing, setTesting] = useState("");
+  const [testEmail, setTestEmail] = useState("");
+  const [testPhone, setTestPhone] = useState("");
   const [dirty, setDirty] = useState(false);
   useUnsavedChanges(dirty);
 
@@ -118,6 +122,39 @@ export function EmailSmsSettingsCard({ token }) {
       toast.error(err.response?.data?.message || "Could not save SMS settings.");
     } finally {
       setSaving("");
+    }
+  };
+
+  const runTestSmtp = async () => {
+    setTesting("smtp");
+    try {
+      const payload = testEmail.trim() ? { to: testEmail.trim() } : {};
+      const res = await api.post("/integrations/smtp/test", payload, auth());
+      const msg = res.data?.message || "SMTP connection verified.";
+      toast.success(msg);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "SMTP test failed.");
+    } finally {
+      setTesting("");
+    }
+  };
+
+  const runTestSms = async () => {
+    setTesting("sms");
+    try {
+      const payload = testPhone.trim() ? { to: testPhone.trim() } : {};
+      const res = await api.post("/integrations/sms/test", payload, auth());
+      const balance = res.data?.data?.balance;
+      const msg = res.data?.message || "Text.lk API key verified.";
+      toast.success(
+        balance !== undefined && balance !== null
+          ? `${msg} (Balance: ${balance})`
+          : msg,
+      );
+    } catch (err) {
+      toast.error(err.response?.data?.message || "SMS test failed.");
+    } finally {
+      setTesting("");
     }
   };
 
@@ -198,10 +235,27 @@ export function EmailSmsSettingsCard({ token }) {
               />
               <span className="text-[13px]">Use TLS/SSL (port 465)</span>
             </div>
-            <div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
               <Button type="submit" size="sm" disabled={saving === "smtp"}>
                 {saving === "smtp" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
                 Save SMTP settings
+              </Button>
+              <StudioIconInput
+                type="email"
+                placeholder="Optional test email recipient"
+                className="h-9 w-60"
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={testing === "smtp"}
+                onClick={runTestSmtp}
+              >
+                {testing === "smtp" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                {testEmail.trim() ? "Send test email" : "Test SMTP"}
               </Button>
             </div>
           </form>
@@ -232,10 +286,26 @@ export function EmailSmsSettingsCard({ token }) {
               onChange={(e) => setSms((p) => ({ ...p, sender_id: e.target.value }))}
             />
           </StudioField>
-          <div className="sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3 sm:col-span-2">
             <Button type="submit" size="sm" disabled={saving === "sms"}>
               {saving === "sms" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
               Save SMS settings
+            </Button>
+            <StudioIconInput
+              placeholder="Optional test phone (e.g. 9477...)"
+              className="h-9 w-60"
+              value={testPhone}
+              onChange={(e) => setTestPhone(e.target.value)}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={testing === "sms"}
+              onClick={runTestSms}
+            >
+              {testing === "sms" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              {testPhone.trim() ? "Send test SMS" : "Test API key"}
             </Button>
           </div>
         </form>

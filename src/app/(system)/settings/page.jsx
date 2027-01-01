@@ -2,8 +2,9 @@
 
 import {
   Building2,
-  CheckCircle2,
+  Camera,
   KanbanSquare,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
@@ -14,11 +15,12 @@ import {
   Settings,
   Share2,
   ShieldCheck,
+  Trash2,
   User,
-  XCircle,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import {
   StudioHeroBanner,
@@ -33,10 +35,27 @@ import { EmailSmsSettingsCard } from "@/components/settings/EmailSmsSettingsCard
 import { GeneralSettingsCard } from "@/components/settings/GeneralSettingsCard";
 import { MoodleIntegrationCard } from "@/components/settings/MoodleIntegrationCard";
 import { PipelineSettingsPanel } from "@/components/settings/PipelineSettingsPanel";
+import { SecuritySettingsCard } from "@/components/settings/SecuritySettingsCard";
 import { Button } from "@/components/ui/button";
 import { usePermission } from "@/hooks/use-permission";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
+
+const API_ORIGIN = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1"
+).replace(/\/api\/v\d+\/?$/i, "");
+
+const resolveAvatarUrl = (rawPath) => {
+  if (!rawPath) return "";
+  const cleaned = String(rawPath).replace(/\\/g, "/");
+  if (/^https?:\/\//i.test(cleaned) || cleaned.startsWith("data:") || cleaned.startsWith("blob:")) {
+    return cleaned;
+  }
+  const idx = cleaned.indexOf("uploads/");
+  const rel = idx >= 0 ? cleaned.slice(idx) : cleaned.replace(/^\/+/, "");
+  return `${API_ORIGIN}/${rel}`;
+};
 
 const NAV_GROUPS = [
   {
@@ -56,7 +75,7 @@ const NAV_GROUPS = [
     items: [
       { key: "moodle", label: "Moodle LMS Bridge", icon: Plug, tone: "emerald", permAny: ["settings:integrations", "moodle:view"], statusKey: "moodle" },
       { key: "channels", label: "Meta, Pixel & WhatsApp", icon: Share2, tone: "blue", permAny: ["settings:integrations", "leads:view"], statusKey: "channels" },
-      { key: "email_sms", label: "Email (SMTP) & SMS", icon: Mail, tone: "orange", perm: "settings:integrations" },
+      { key: "email_sms", label: "Email (SMTP) & SMS", icon: Mail, tone: "orange", perm: "settings:integrations", statusKey: "email_sms" },
     ],
   },
   {
@@ -69,19 +88,21 @@ const NAV_GROUPS = [
   {
     heading: "Security & Audit",
     items: [
+      { key: "security", label: "Password Policy", icon: KeyRound, tone: "violet", perm: "settings:view" },
       { key: "audit", label: "Audit Logs & Chain", icon: ShieldCheck, tone: "emerald", perm: "audit:view" },
     ],
   },
 ];
 
 export default function SettingsPage() {
-  const { data: session } = useSession();
+  const { data: session, update: updateSession } = useSession();
   const { hasPermission, hasAnyPermission } = usePermission();
   const token = session?.accessToken || "";
   const auth = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
     [token],
   );
+  const fileInputRef = useRef(null);
 
   const [tab, setTab] = useState("profile");
   const [status, setStatus] = useState(null);
@@ -90,14 +111,29 @@ export default function SettingsPage() {
   // Profile state (fetched live from /me)
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [profileImage, setProfileImage] = useState("");
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [removePhoto, setRemovePhoto] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [saving, setSaving] = useState(false);
-  const [profileNotice, setProfileNotice] = useState(null);
+  const [profileDirty, setProfileDirty] = useState(false);
+  useUnsavedChanges(profileDirty);
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("tab");
-    const alias = { integrations: "channels", meta: "channels", whatsapp: "channels", telegram: "channels" };
+    const alias = {
+      integrations: "channels",
+      meta: "channels",
+      whatsapp: "channels",
+      telegram: "channels",
+      smtp: "email_sms",
+      sms: "email_sms",
+      email: "email_sms",
+      password: "security",
+      audit_logs: "audit",
+    };
     if (requested) setTab(alias[requested] || requested);
   }, []);
 
@@ -107,6 +143,14 @@ export default function SettingsPage() {
     url.searchParams.set("tab", key);
     window.history.replaceState({}, "", url.toString());
   };
+
+  useEffect(() => {
+    return () => {
+      if (photoPreview?.startsWith("blob:")) {
+        URL.revokeObjectURL(photoPreview);
+      }
+    };
+  }, [photoPreview]);
 
   useEffect(() => {
     if (!token) return;
@@ -121,6 +165,7 @@ export default function SettingsPage() {
       if (u) {
         setName(u.name || "");
         setPhone(u.phone || "");
+        setProfileImage(u.profile_image || u.profileImage || "");
       }
       setStatus(stRes?.data?.data || null);
       setUsers(uRes?.data?.data?.data || []);
@@ -130,28 +175,70 @@ export default function SettingsPage() {
     };
   }, [token, auth, session?.user]);
 
+  const handlePhotoSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Profile photo must be smaller than 5 MB.");
+      return;
+    }
+    if (photoPreview?.startsWith("blob:")) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setRemovePhoto(false);
+    setProfileDirty(true);
+  };
+
+  const handleRemovePhoto = () => {
+    if (photoPreview?.startsWith("blob:")) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(null);
+    setPhotoPreview("");
+    setRemovePhoto(true);
+    setProfileDirty(true);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const submitProfile = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setProfileNotice(null);
     try {
-      const body = { name: name.trim(), phone: phone.trim() };
+      const formData = new FormData();
+      formData.append("name", name.trim());
+      formData.append("phone", phone.trim());
+      if (removePhoto) formData.append("remove_photo", "true");
+      if (photoFile) formData.append("profile_image", photoFile);
       if (currentPassword && newPassword) {
-        body.current_password = currentPassword;
-        body.new_password = newPassword;
+        formData.append("current_password", currentPassword);
+        formData.append("new_password", newPassword);
       }
-      await api.put("/auth/me", body, auth());
-      setProfileNotice({
-        type: "success",
-        text: "Profile saved. Changes sync across your session.",
+      const res = await api.put("/auth/me", formData, {
+        headers: { Authorization: `Bearer ${token}` },
       });
+      const updatedUser = res.data?.data?.user;
+      if (updatedUser) {
+        setProfileImage(updatedUser.profile_image || "");
+        setName(updatedUser.name || name);
+        setPhone(updatedUser.phone || "");
+        updateSession?.({
+          name: updatedUser.name,
+          profileImage: updatedUser.profile_image,
+        }).catch(() => {});
+      }
+      if (photoPreview?.startsWith("blob:")) URL.revokeObjectURL(photoPreview);
+      setPhotoFile(null);
+      setPhotoPreview("");
+      setRemovePhoto(false);
       setCurrentPassword("");
       setNewPassword("");
+      setProfileDirty(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      toast.success("Profile saved. Changes sync across your session.");
     } catch (err) {
-      setProfileNotice({
-        type: "error",
-        text: err.response?.data?.message || "Could not save your profile.",
-      });
+      toast.error(err.response?.data?.message || "Could not save your profile.");
     } finally {
       setSaving(false);
     }
@@ -170,6 +257,8 @@ export default function SettingsPage() {
         status.meta_pixel?.configured,
         status.whatsapp?.configured,
         status.telegram?.configured,
+        status.smtp?.configured,
+        status.sms?.configured,
       ].filter(Boolean).length
     : 0;
 
@@ -184,16 +273,29 @@ export default function SettingsPage() {
           status.telegram?.configured,
       );
     }
+    if (statusKey === "email_sms") {
+      return Boolean(status.smtp?.configured || status.sms?.configured);
+    }
     return null;
   };
+
+  const activeAvatar = removePhoto
+    ? ""
+    : photoPreview || resolveAvatarUrl(profileImage);
+  const avatarInitials = (name || session?.user?.email || "U")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
 
   return (
     <div className="flex flex-col gap-5">
       <StudioHeroBanner
         eyebrow="Control Center"
         title="Settings & Integrations"
-        subtitle="Manage your profile, institute defaults, Moodle LMS, Meta Pixel/CAPI, WhatsApp, email/SMS, lead routing, and audit logs."
-        meta={status ? `${connectedCount} of 5 external integrations connected` : "Encrypted with AES-256-GCM"}
+        subtitle="Manage your profile, institute defaults, Moodle LMS, Meta Pixel/CAPI, WhatsApp, email/SMS, lead routing, security policy, and audit logs."
+        meta={status ? `${connectedCount} of 7 external integrations connected` : "Encrypted with AES-256-GCM"}
         icon={Settings}
       />
 
@@ -267,20 +369,65 @@ export default function SettingsPage() {
               icon={User}
               tone="violet"
             >
-              {profileNotice && (
-                <div
-                  className={`mb-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[13px] ${
-                    profileNotice.type === "success"
-                      ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      : "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300"
-                  }`}
-                >
-                  {profileNotice.type === "success" ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
-                  <span>{profileNotice.text}</span>
+              <form
+                onSubmit={submitProfile}
+                onChangeCapture={() => setProfileDirty(true)}
+                className="flex flex-col gap-4"
+              >
+                {/* Avatar Upload */}
+                <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-muted/20 p-4">
+                  <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-[#6a2ff0]/10 text-lg font-semibold text-[#6a2ff0] dark:bg-[#a47bff]/20 dark:text-[#c3a6ff]">
+                    {activeAvatar ? (
+                      // biome-ignore lint/performance/noImgElement: dynamic uploaded user avatar from API origin
+                      <img
+                        src={activeAvatar}
+                        alt={name || "Profile avatar"}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <span>{avatarInitials}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-semibold text-foreground">
+                      Profile Photo
+                    </div>
+                    <p className="text-[11.5px] text-muted-foreground">
+                      PNG, JPG, or WebP up to 5 MB.
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handlePhotoSelect}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Camera className="size-3.5" />
+                        {activeAvatar ? "Change photo" : "Upload photo"}
+                      </Button>
+                      {activeAvatar && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10"
+                          onClick={handleRemovePhoto}
+                        >
+                          <Trash2 className="size-3.5" />
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              )}
 
-              <form onSubmit={submitProfile} className="flex max-w-xl flex-col gap-4">
                 <StudioField label="Display Name" required>
                   <StudioIconInput
                     icon={User}
@@ -348,6 +495,7 @@ export default function SettingsPage() {
           {tab === "email_sms" && <EmailSmsSettingsCard token={token} />}
           {tab === "pipelines" && <PipelineSettingsPanel token={token} />}
           {tab === "routing" && <AssignmentRulesPanel token={token} users={users} />}
+          {tab === "security" && <SecuritySettingsCard token={token} />}
           {tab === "audit" && <AuditLogsPanel token={token} />}
         </div>
       </div>

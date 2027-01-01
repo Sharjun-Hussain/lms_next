@@ -8,9 +8,12 @@ import {
   Link2,
   Loader2,
   Plus,
+  Search,
+  X,
 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import studioMotion from "@/components/design/lms-motion.module.css";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -241,6 +244,50 @@ export function CourseFormModal({
     }));
   };
 
+  const userLookup = useMemo(() => {
+    const map = new Map();
+    for (const u of course?.lecturers || []) {
+      if (u?.id) map.set(u.id, u);
+    }
+    for (const u of users) {
+      if (u?.id) map.set(u.id, u);
+    }
+    return map;
+  }, [course, users]);
+
+  const assignedLecturers = useMemo(
+    () =>
+      form.lecturer_ids.map((id) => {
+        const u = userLookup.get(id);
+        const isLec = (u?.roles || []).some((r) => r.name === "Lecturer");
+        return {
+          id,
+          name: u?.name || "Unknown user",
+          email: u?.email || "",
+          isLec,
+        };
+      }),
+    [form.lecturer_ids, userLookup],
+  );
+
+  const availableLecturers = useMemo(() => {
+    const selected = new Set(form.lecturer_ids);
+    return users
+      .filter((u) => !selected.has(u.id))
+      .map((u) => {
+        const roles = (u.roles || []).map((r) => r.name).filter(Boolean);
+        return {
+          ...u,
+          isLec: roles.includes("Lecturer"),
+          roleText: roles.join(", "),
+        };
+      })
+      .sort((a, b) => {
+        if (a.isLec !== b.isLec) return a.isLec ? -1 : 1;
+        return String(a.name || "").localeCompare(String(b.name || ""));
+      });
+  }, [users, form.lecturer_ids]);
+
   const submit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -324,33 +371,102 @@ export function CourseFormModal({
               <Label htmlFor={descId} className="text-[13px]">Syllabus / Description</Label>
               <Textarea id={descId} rows={3} placeholder="Key modules, outcomes, or prerequisites..." value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
             </div>
-            {canAssignLecturers && users.length > 0 && (
-              <div style={{ "--i": 4 }} className={cn(studioMotion.in, "flex flex-col gap-2 rounded-xl border border-border bg-muted/20 p-3.5")}>
-                <div>
+            {canAssignLecturers && (users.length > 0 || form.lecturer_ids.length > 0) && (
+              <div style={{ "--i": 4 }} className={cn(studioMotion.in, "flex flex-col gap-2.5 rounded-xl border border-border bg-muted/20 p-3.5")}>
+                <div className="flex items-center justify-between gap-2">
                   <div className="text-[13px] font-semibold text-foreground">Assigned Lecturers</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Lecturers can ONLY view and manage courses assigned to them here.
-                  </div>
+                  <Badge variant="outline" className="shrink-0 tabular-nums text-[11px]">
+                    {assignedLecturers.length} assigned
+                  </Badge>
                 </div>
-                <div className="grid max-h-36 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-                  {users.map((u) => {
-                    const checked = form.lecturer_ids.includes(u.id);
-                    const isLec = (u.roles || []).some((r) => r.name === "Lecturer");
-                    return (
-                      <label
+
+                <Select
+                  value=""
+                  onValueChange={(uid) => {
+                    if (uid && !form.lecturer_ids.includes(uid)) {
+                      toggleLecturer(uid);
+                    }
+                  }}
+                  disabled={availableLecturers.length === 0}
+                >
+                  <SelectTrigger className="bg-card dark:bg-[#222428]">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <SelectValue
+                        placeholder={
+                          availableLecturers.length > 0
+                            ? "Search & add lecturer..."
+                            : "All users assigned"
+                        }
+                      />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent searchable emptyText="No matching lecturers">
+                    {availableLecturers.map((u) => (
+                      <SelectItem
                         key={u.id}
-                        htmlFor={`c-lec-${u.id}`}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-2 text-xs transition-colors hover:border-[#6a2ff0]/40"
+                        value={u.id}
+                        searchText={`${u.name || ""} ${u.email || ""} ${u.roleText || ""}`}
                       >
-                        <Checkbox id={`c-lec-${u.id}`} checked={checked} onCheckedChange={() => toggleLecturer(u.id)} />
-                        <span className="min-w-0 truncate font-medium">
-                          {u.name}
-                          {isLec && <span className="ml-1 text-[10px] text-[#6a2ff0] dark:text-[#c3a6ff]">(Lecturer)</span>}
+                        <span className="flex min-w-0 items-center justify-between gap-2">
+                          <span className="truncate font-medium">{u.name}</span>
+                          {u.isLec ? (
+                            <span className="shrink-0 text-[10px] font-medium text-[#6a2ff0] dark:text-[#c3a6ff]">
+                              Lecturer
+                            </span>
+                          ) : u.roleText ? (
+                            <span className="shrink-0 text-[10px] text-muted-foreground">
+                              {u.roleText}
+                            </span>
+                          ) : null}
                         </span>
-                      </label>
-                    );
-                  })}
-                </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {assignedLecturers.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    No lecturers assigned yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {assignedLecturers.map((lec) => {
+                      const initial = String(lec.name || "L").trim().charAt(0).toUpperCase();
+                      return (
+                        <Badge
+                          key={lec.id}
+                          variant={lec.isLec ? "violet" : "secondary"}
+                          className="animate-in fade-in zoom-in-95 duration-150 gap-1.5 rounded-full py-1 pr-1.5 pl-1 text-xs font-medium"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
+                              lec.isLec
+                                ? "bg-[#6a2ff0]/15 text-[#6a2ff0] dark:bg-[#a47bff]/25 dark:text-white"
+                                : "bg-black/10 text-foreground dark:bg-white/15",
+                            )}
+                          >
+                            {initial}
+                          </span>
+                          <span className="max-w-[180px] truncate">{lec.name}</span>
+                          {lec.isLec && (
+                            <span className="text-[10px] opacity-75">(Lecturer)</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleLecturer(lec.id)}
+                            aria-label={`Remove ${lec.name}`}
+                            className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/15 dark:hover:bg-white/20"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
             <label htmlFor={actId} className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-muted/20 px-3.5 py-2.5">
@@ -507,11 +623,28 @@ export function BatchFormModal({ open, onOpenChange, batch = null, courses = [],
                 <Label className="whitespace-nowrap text-[13px]">Lecturer</Label>
                 <Select value={form.lecturer_id} onValueChange={(v) => setForm((p) => ({ ...p, lecturer_id: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
+                  <SelectContent searchable emptyText="No matching lecturers">
                     <SelectItem value="none">Unassigned</SelectItem>
-                    {users.map((u) => (
-                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                    ))}
+                    {users.map((u) => {
+                      const roles = (u.roles || []).map((r) => r.name).filter(Boolean);
+                      const isLec = roles.includes("Lecturer");
+                      return (
+                        <SelectItem
+                          key={u.id}
+                          value={u.id}
+                          searchText={`${u.name || ""} ${u.email || ""} ${roles.join(" ")}`}
+                        >
+                          <span className="flex min-w-0 items-center justify-between gap-2">
+                            <span className="truncate">{u.name}</span>
+                            {isLec && (
+                              <span className="shrink-0 text-[10px] text-[#6a2ff0] dark:text-[#c3a6ff]">
+                                (Lecturer)
+                              </span>
+                            )}
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
