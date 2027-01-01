@@ -181,8 +181,8 @@ export function AttachmentMenu({
         aria-label="Attach file"
         title="Attach photo, video, audio, or document"
         className={cn(
-          "flex size-10 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground transition-all hover:border-[#6a2ff0]/50 hover:bg-[#6a2ff0]/10 hover:text-[#6a2ff0] disabled:opacity-50 cursor-pointer",
-          open && "border-[#6a2ff0] bg-[#6a2ff0] text-white hover:bg-[#5a22db] hover:text-white",
+          "flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-all hover:bg-muted hover:text-foreground disabled:opacity-50 cursor-pointer",
+          open && "bg-[#6a2ff0] text-white hover:bg-[#5a22db] hover:text-white",
         )}
       >
         {uploading ? (

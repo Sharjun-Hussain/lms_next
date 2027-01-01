@@ -1843,13 +1843,16 @@ export default function CommunicationsPage() {
                                   <button
                                     type="button"
                                     onClick={() => jumpToMessage(msg.reply_to.id)}
-                                    className="mb-1.5 block w-full rounded-lg border-l-2 border-amber-500 bg-amber-500/10 px-2.5 py-1.5 text-left text-[11px] hover:bg-amber-500/20 cursor-pointer"
+                                    className="mb-1.5 flex w-full items-stretch overflow-hidden rounded-lg bg-amber-500/10 text-left text-[11px] transition-colors hover:bg-amber-500/20 cursor-pointer"
                                   >
-                                    <span className="block truncate font-semibold">
-                                      {msg.reply_to.direction === "outbound" ? "Team" : selectedConv.contact_name || "Contact"}
-                                    </span>
-                                    <span className="block truncate opacity-80">
-                                      {msg.reply_to.body || "[Attachment]"}
+                                    <span className="w-[3px] shrink-0 bg-amber-500" />
+                                    <span className="min-w-0 flex-1 px-2.5 py-1.5">
+                                      <span className="block truncate font-semibold">
+                                        {msg.reply_to.direction === "outbound" ? "Team" : selectedConv.contact_name || "Contact"}
+                                      </span>
+                                      <span className="block truncate opacity-80">
+                                        {msg.reply_to.body || "[Attachment]"}
+                                      </span>
                                     </span>
                                   </button>
                                 )}
@@ -1943,19 +1946,27 @@ export default function CommunicationsPage() {
                                   type="button"
                                   onClick={() => jumpToMessage(msg.reply_to.id)}
                                   className={cn(
-                                    "mb-1.5 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-[11px] transition-colors cursor-pointer",
+                                    "mb-1.5 flex w-full items-stretch overflow-hidden rounded-lg text-left text-[11px] transition-colors cursor-pointer",
                                     isOut
-                                      ? "border-white/70 bg-white/15 text-white hover:bg-white/25"
-                                      : "border-[#6a2ff0] bg-muted/70 text-foreground hover:bg-muted",
+                                      ? "bg-white/15 text-white hover:bg-white/25"
+                                      : "bg-muted/70 text-foreground hover:bg-muted",
                                   )}
                                 >
-                                  <span className="block truncate font-semibold">
-                                    {msg.reply_to.direction === "outbound"
-                                      ? "You / Team"
-                                      : selectedConv.contact_name || selectedConv.contact}
-                                  </span>
-                                  <span className="block truncate opacity-80">
-                                    {msg.reply_to.body || "[Attachment]"}
+                                  <span
+                                    className={cn(
+                                      "w-[3px] shrink-0",
+                                      isOut ? "bg-white/80" : "bg-emerald-500",
+                                    )}
+                                  />
+                                  <span className="min-w-0 flex-1 px-2.5 py-1.5">
+                                    <span className="block truncate font-semibold">
+                                      {msg.reply_to.direction === "outbound"
+                                        ? "You"
+                                        : selectedConv.contact_name || selectedConv.contact}
+                                    </span>
+                                    <span className="block truncate opacity-80">
+                                      {msg.reply_to.body || "[Attachment]"}
+                                    </span>
                                   </span>
                                 </button>
                               )}
@@ -2146,36 +2157,55 @@ export default function CommunicationsPage() {
                           />
                         )}
 
-                        {/* Quoted Reply Preview Strip */}
+                        {/* Quoted Reply Preview (clean straight-bar WhatsApp style) */}
                         {replyTo && (
                           <div
                             className={cn(
                               studioMotion.attachPreview,
-                              "flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#6a2ff0] bg-[#6a2ff0]/[0.07] px-3 py-1.5",
+                              "flex items-stretch overflow-hidden rounded-xl border border-border/80 bg-muted/50",
                             )}
                           >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1 text-[11px] font-semibold text-[#6a2ff0] dark:text-[#c3a6ff]">
-                                <CornerUpLeft className="size-3" />
-                                Replying to{" "}
-                                {replyTo.is_internal || replyTo.message_type === "note"
-                                  ? "Internal Note"
+                            <span
+                              className={cn(
+                                "w-[3px] shrink-0",
+                                replyTo.is_internal || replyTo.message_type === "note"
+                                  ? "bg-amber-500"
                                   : replyTo.direction === "outbound"
-                                    ? "You / Team"
-                                    : selectedConv.contact_name || selectedConv.contact}
+                                    ? "bg-[#6a2ff0]"
+                                    : "bg-emerald-500",
+                              )}
+                            />
+                            <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2">
+                              <div className="min-w-0 flex-1">
+                                <span
+                                  className={cn(
+                                    "block text-[11px] font-semibold leading-tight",
+                                    replyTo.is_internal || replyTo.message_type === "note"
+                                      ? "text-amber-600 dark:text-amber-300"
+                                      : replyTo.direction === "outbound"
+                                        ? "text-[#6a2ff0] dark:text-[#c3a6ff]"
+                                        : "text-emerald-600 dark:text-emerald-400",
+                                  )}
+                                >
+                                  {replyTo.is_internal || replyTo.message_type === "note"
+                                    ? "Internal Note"
+                                    : replyTo.direction === "outbound"
+                                      ? "You"
+                                      : selectedConv.contact_name || selectedConv.contact}
+                                </span>
+                                <p className="mt-0.5 truncate text-[12px] leading-snug text-muted-foreground">
+                                  {replyTo.body || "[Attachment]"}
+                                </p>
                               </div>
-                              <p className="truncate text-[11.5px] text-muted-foreground">
-                                {replyTo.body || "[Attachment]"}
-                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setReplyTo(null)}
+                                aria-label="Cancel reply"
+                                className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground cursor-pointer"
+                              >
+                                <X className="size-3.5" />
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setReplyTo(null)}
-                              aria-label="Cancel reply"
-                              className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground cursor-pointer"
-                            >
-                              <X className="size-3.5" />
-                            </button>
                           </div>
                         )}
 
@@ -2185,7 +2215,14 @@ export default function CommunicationsPage() {
                           onRemove={clearAttachment}
                         />
 
-                        <div className="relative flex items-center gap-2">
+                        <div
+                          className={cn(
+                            "relative flex items-center gap-1.5 rounded-2xl border border-border/90 bg-muted/30 p-1.5 transition-colors focus-within:bg-card",
+                            composerMode === "note"
+                              ? "focus-within:border-amber-500/60"
+                              : "focus-within:border-[#6a2ff0]/50",
+                          )}
+                        >
                           {/* Live @mention autocomplete popup */}
                           {mentionQuery !== null && mentionMatches.length > 0 && (
                             <div
@@ -2262,18 +2299,19 @@ export default function CommunicationsPage() {
                             hasTemplates={composerMode === "reply" && replyTemplates.length > 0}
                             onOpenTemplates={() => tplSelectTriggerRef.current?.click()}
                           />
-                          <Input
+                          <input
                             ref={replyInputRef}
-                            className="h-10"
+                            type="text"
+                            className="h-9 min-w-0 flex-1 bg-transparent px-2 text-[13.5px] text-foreground placeholder:text-muted-foreground outline-none disabled:cursor-not-allowed disabled:opacity-60"
                             disabled={composerMode === "reply" && selectedConv.is_blocked}
                             placeholder={
                               composerMode === "note"
-                                ? "Internal note — type @ to mention a teammate..."
+                                ? "Internal note (@ to mention)..."
                                 : selectedConv.is_blocked
                                   ? "Unblock contact to send replies..."
                                   : attachment
-                                    ? "Add a caption (optional)..."
-                                    : `Reply via ${selectedConv.channel} — type / for templates or @ to mention...`
+                                    ? "Add a caption..."
+                                    : `Message ${selectedConv.contact_name || selectedConv.contact}...`
                             }
                             value={reply}
                             onChange={(e) => handleReplyInputChange(e.target.value)}
@@ -2318,7 +2356,7 @@ export default function CommunicationsPage() {
                           <Button
                             type="submit"
                             className={cn(
-                              "h-10 shrink-0 px-4 transition-transform active:scale-95",
+                              "h-9 shrink-0 rounded-xl px-4 text-[13px] transition-transform active:scale-95",
                               composerMode === "note"
                                 ? "bg-amber-600 text-white hover:bg-amber-700"
                                 : "bg-[#6a2ff0] text-white hover:bg-[#5a22db]",
