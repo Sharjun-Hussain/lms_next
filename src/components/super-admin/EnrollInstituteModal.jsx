@@ -153,16 +153,26 @@ export function EnrollInstituteModal({
           },
           { headers },
         );
-        const tempPass = res.data?.data?.admin?.temp_password;
+        const createdData = res.data?.data || {};
+        const tempPass = createdData?.admin?.temp_password;
+        const emailNote = createdData?.admin
+          ? createdData.email_sent
+            ? " Welcome email sent."
+            : createdData.email_error
+              ? ` (Email skipped: ${createdData.email_error})`
+              : ""
+          : "";
         if (tempPass) {
           toast.success(
-            `Institute enrolled! Admin temp password: ${tempPass}`,
+            `Institute enrolled! Temp password: ${tempPass}.${emailNote}`,
             { duration: 12000 },
           );
         } else {
-          toast.success(`Institute "${form.name.trim()}" enrolled successfully.`);
+          toast.success(
+            `Institute "${form.name.trim()}" enrolled successfully.${emailNote}`,
+          );
         }
-        onSaved?.(res.data?.data);
+        onSaved?.(createdData);
       }
       onOpenChange(false);
     } catch (err) {

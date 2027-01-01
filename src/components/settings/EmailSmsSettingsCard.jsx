@@ -13,6 +13,13 @@ import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
 import { StudioSection } from "@/components/design/StudioPrimitives";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { usePermission } from "@/hooks/use-permission";
 import api from "@/lib/axios";
@@ -32,6 +39,7 @@ export function EmailSmsSettingsCard({ token }) {
   );
 
   const [smtp, setSmtp] = useState({
+    provider: "smtp",
     host: "",
     port: "587",
     secure: false,
@@ -61,6 +69,7 @@ export function EmailSmsSettingsCard({ token }) {
       ]);
       const sc = sRes.data?.data || {};
       setSmtp({
+        provider: sc["smtp.provider"] === "brevo" ? "brevo" : "smtp",
         host: sc["smtp.host"] || "",
         port: String(sc["smtp.port"] ?? "587"),
         secure: Boolean(sc["smtp.secure"]),
@@ -90,14 +99,29 @@ export function EmailSmsSettingsCard({ token }) {
     setSaving("smtp");
     try {
       await Promise.all([
-        upsert("smtp.host", smtp.host.trim(), "smtp", false),
-        upsert("smtp.port", parseInt(smtp.port, 10) || 587, "smtp", false),
-        upsert("smtp.secure", smtp.secure, "smtp", false),
+        upsert("smtp.provider", smtp.provider || "smtp", "smtp", false),
+        upsert(
+          "smtp.host",
+          smtp.provider === "brevo" ? "smtp-relay.brevo.com" : smtp.host.trim(),
+          "smtp",
+          false,
+        ),
+        upsert(
+          "smtp.port",
+          smtp.provider === "brevo" ? 587 : parseInt(smtp.port, 10) || 587,
+          "smtp",
+          false,
+        ),
+        upsert("smtp.secure", smtp.provider === "brevo" ? false : smtp.secure, "smtp", false),
         upsert("smtp.user", smtp.user.trim(), "smtp", false),
         upsert("smtp.pass", smtp.pass.trim() || MASK, "smtp", true),
         upsert("smtp.from", smtp.from.trim(), "smtp", false),
       ]);
-      toast.success("SMTP settings saved securely (password encrypted).");
+      toast.success(
+        smtp.provider === "brevo"
+          ? "Brevo email settings saved securely (API key encrypted)."
+          : "SMTP settings saved securely (password encrypted).",
+      );
       setDirty(false);
       await load();
     } catch (err) {
@@ -177,8 +201,8 @@ export function EmailSmsSettingsCard({ token }) {
 
       <StudioSection
         index={1}
-        title="Email Server (SMTP)"
-        description="Overrides env SMTP at runtime for password resets, invoices, reminders, and certificates."
+        title="Outgoing Email (Brevo / SMTP)"
+        description="Use Brevo relay (recommended, matches CoDesk ERP) or any custom SMTP server for welcome emails, password resets, invoices, and certificates."
         icon={Mail}
         tone="blue"
       >
@@ -189,29 +213,51 @@ export function EmailSmsSettingsCard({ token }) {
         ) : (
           <form onSubmit={saveSmtp} className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-              <StudioField label="SMTP Host" className="sm:col-span-2">
-                <StudioIconInput
-                  placeholder="smtp.gmail.com"
-                  value={smtp.host}
-                  onChange={(e) => setSmtp((p) => ({ ...p, host: e.target.value }))}
-                />
+              <StudioField label="Email Provider">
+                <Select
+                  value={smtp.provider}
+                  onValueChange={(v) => setSmtp((p) => ({ ...p, provider: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="brevo">Brevo Relay (Recommended)</SelectItem>
+                    <SelectItem value="smtp">Custom SMTP</SelectItem>
+                  </SelectContent>
+                </Select>
               </StudioField>
-              <StudioField label="Port">
+              {smtp.provider === "brevo" ? (
+                <StudioField label="Brevo Relay Host" hint="Fixed" className="sm:col-span-2">
+                  <StudioIconInput value="smtp-relay.brevo.com:587" disabled />
+                </StudioField>
+              ) : (
+                <>
+                  <StudioField label="SMTP Host">
+                    <StudioIconInput
+                      placeholder="smtp.gmail.com"
+                      value={smtp.host}
+                      onChange={(e) => setSmtp((p) => ({ ...p, host: e.target.value }))}
+                    />
+                  </StudioField>
+                  <StudioField label="Port">
+                    <StudioIconInput
+                      type="number"
+                      placeholder="587"
+                      value={smtp.port}
+                      onChange={(e) => setSmtp((p) => ({ ...p, port: e.target.value }))}
+                    />
+                  </StudioField>
+                </>
+              )}
+              <StudioField label={smtp.provider === "brevo" ? "Brevo SMTP Login / Email" : "SMTP Username"}>
                 <StudioIconInput
-                  type="number"
-                  placeholder="587"
-                  value={smtp.port}
-                  onChange={(e) => setSmtp((p) => ({ ...p, port: e.target.value }))}
-                />
-              </StudioField>
-              <StudioField label="SMTP Username">
-                <StudioIconInput
-                  placeholder="noreply@institute.lk"
+                  placeholder={smtp.provider === "brevo" ? "you@smtp-brevo.com" : "noreply@institute.lk"}
                   value={smtp.user}
                   onChange={(e) => setSmtp((p) => ({ ...p, user: e.target.value }))}
                 />
               </StudioField>
-              <StudioField label="App Password (encrypted)">
+              <StudioField label={smtp.provider === "brevo" ? "Brevo API Key (encrypted)" : "App Password (encrypted)"}>
                 <StudioIconInput
                   type="password"
                   placeholder="Leave ******** to keep"
@@ -228,13 +274,15 @@ export function EmailSmsSettingsCard({ token }) {
                 />
               </StudioField>
             </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={smtp.secure}
-                onCheckedChange={(checked) => setSmtp((p) => ({ ...p, secure: checked }))}
-              />
-              <span className="text-[13px]">Use TLS/SSL (port 465)</span>
-            </div>
+            {smtp.provider !== "brevo" && (
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={smtp.secure}
+                  onCheckedChange={(checked) => setSmtp((p) => ({ ...p, secure: checked }))}
+                />
+                <span className="text-[13px]">Use TLS/SSL (port 465)</span>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
               <Button type="submit" size="sm" disabled={saving === "smtp"}>
                 {saving === "smtp" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}

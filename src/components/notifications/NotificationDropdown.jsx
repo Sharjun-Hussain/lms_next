@@ -287,6 +287,10 @@ export function NotificationDropdown({ session }) {
     socketRef.current = socket;
 
     socket.on("notification:new", (payload) => {
+      const activeInstId = session?.user?.active_institute_id;
+      if (activeInstId && payload?.institute_id && payload.institute_id !== activeInstId) {
+        return;
+      }
       mutateCount();
       mutateList();
       if (payload?.title) {

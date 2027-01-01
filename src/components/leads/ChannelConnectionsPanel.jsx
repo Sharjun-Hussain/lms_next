@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { StudioField, StudioIconInput } from "@/components/design/StudioField";
@@ -77,8 +78,11 @@ function CopyUrlRow({ label, value }) {
  * Used inside BOTH /leads ("Channels & Pixel") and /settings?tab=integrations.
  */
 export function ChannelConnectionsPanel({ token }) {
+  const { data: session } = useSession();
   const { hasPermission } = usePermission();
   const canManage = hasPermission("settings:integrations");
+  const instituteSlug = session?.user?.active_institute?.slug || "";
+  const webhookQs = instituteSlug ? `?institute=${encodeURIComponent(instituteSlug)}` : "";
   const auth = useCallback(
     () => ({ headers: { Authorization: `Bearer ${token}` } }),
     [token],
@@ -357,7 +361,7 @@ export function ChannelConnectionsPanel({ token }) {
         }
       >
         <div className="flex flex-col gap-4">
-          <CopyUrlRow label="Meta Webhook URL" value={`${API_BASE}/webhooks/meta-leads`} />
+          <CopyUrlRow label="Meta Webhook URL" value={`${API_BASE}/webhooks/meta-leads${webhookQs}`} />
 
           {canManage ? (
             <form onSubmit={saveMeta} className="flex flex-col gap-4">
@@ -491,7 +495,7 @@ export function ChannelConnectionsPanel({ token }) {
           tone="emerald"
         >
           <div className="flex flex-col gap-4">
-            <CopyUrlRow label="WA Webhook" value={`${API_BASE}/webhooks/whatsapp`} />
+            <CopyUrlRow label="WA Webhook" value={`${API_BASE}/webhooks/whatsapp${webhookQs}`} />
             {canManage && (
               <form onSubmit={saveWhatsApp} className="flex flex-col gap-3.5">
                 <StudioField label="Phone Number ID">
@@ -660,7 +664,7 @@ export function ChannelConnectionsPanel({ token }) {
           tone="violet"
         >
           <div className="flex flex-col gap-4">
-            <CopyUrlRow label="Telegram URL" value={`${API_BASE}/webhooks/telegram`} />
+            <CopyUrlRow label="Telegram URL" value={`${API_BASE}/webhooks/telegram${webhookQs}`} />
             {canManage && (
               <form onSubmit={saveTelegram} className="flex flex-col gap-3.5">
                 <StudioField label="Bot Token (encrypted)">
