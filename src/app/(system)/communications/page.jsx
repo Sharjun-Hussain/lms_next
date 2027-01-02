@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   AtSign,
   Ban,
   BarChart3,
@@ -26,6 +27,7 @@ import {
   Mail,
   MessageCircle,
   MessageSquare,
+  MoreVertical,
   Pencil,
   PhoneCall,
   PhoneOff,
@@ -81,6 +83,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Table,
   TableBody,
@@ -276,6 +284,8 @@ export default function CommunicationsPage() {
   const [convertModalOpen, setConvertModalOpen] = useState(false);
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [blockModalOpen, setBlockModalOpen] = useState(false);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [mobileInfoOpen, setMobileInfoOpen] = useState(false);
 
   useEffect(() => {
     selectedConvRef.current = selectedConv;
@@ -424,6 +434,7 @@ export default function CommunicationsPage() {
   const openConversation = useCallback(async (conv) => {
     const hadUnread = Number(conv?.unread_count || 0) > 0;
     setSelectedConv(conv);
+    setMobileChatOpen(true);
     setLoadingThread(true);
     try {
       const res = await api.get(
@@ -1046,17 +1057,21 @@ export default function CommunicationsPage() {
         style={{ "--i": 0 }}
         className={cn(
           studioMotion.in,
-          "flex flex-wrap items-center justify-between gap-2.5 border-b border-border/80 pb-2.5",
+          "flex items-center justify-between gap-2 border-b border-border/80 px-3 py-2 lg:flex-wrap lg:px-0 lg:py-0 lg:pb-2.5",
+          tab === "inbox" && mobileChatOpen && "hidden lg:flex",
         )}
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 lg:flex-wrap lg:gap-2.5">
           <StudioIconTile
             icon={activeChannelMeta ? activeChannelMeta.icon : MessageSquare}
             tone={activeChannelMeta?.tone || "emerald"}
             size="sm"
           />
-          <h1 className="truncate text-[17px] font-semibold tracking-tight text-foreground">
-            {activeChannelMeta ? `${activeChannelMeta.label} Inbox` : "Communications Hub"}
+          <h1 className="truncate text-[16px] font-semibold tracking-tight text-foreground lg:text-[17px]">
+            {activeChannelMeta ? `${activeChannelMeta.label}` : "Inbox"}
+            <span className="hidden lg:inline">
+              {activeChannelMeta ? " Inbox" : " Hub"}
+            </span>
           </h1>
 
           {(!isChannelScoped || urlChannel === "whatsapp") && (
@@ -1066,7 +1081,7 @@ export default function CommunicationsPage() {
               rel="noopener noreferrer"
               title="Open WhatsApp settings in a new tab"
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-medium transition-colors lg:px-2.5 lg:text-[11px]",
                 waReady
                   ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400"
                   : "border-amber-500/25 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-400",
@@ -1078,11 +1093,12 @@ export default function CommunicationsPage() {
                   waReady ? "bg-emerald-500" : "bg-amber-500",
                 )}
               />
-              {waReady ? "Connected" : "Setup required"}
+              <span className="hidden sm:inline">{waReady ? "Connected" : "Setup required"}</span>
+              <span className="sm:hidden">{waReady ? "Live" : "Setup"}</span>
             </Link>
           )}
           {urlChannel === "whatsapp" && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className="hidden items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-flex">
               {waCapabilities?.enabled ? (
                 <PhoneCall className="size-3 text-emerald-500" />
               ) : (
@@ -1150,9 +1166,9 @@ export default function CommunicationsPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {canOverview && (
-            <Button size="sm" variant="ghost" asChild className="h-8 px-2.5 text-xs">
+            <Button size="sm" variant="ghost" asChild className="hidden h-8 px-2.5 text-xs sm:inline-flex">
               <Link href="/communications/overview">
                 <BarChart3 className="size-3.5" />
                 Overview
@@ -1171,24 +1187,33 @@ export default function CommunicationsPage() {
                 setComposeOpen(true);
               }}
               className={cn(
-                "h-8 px-3 text-xs text-white",
+                "h-8 px-2.5 text-xs text-white sm:px-3",
                 isWaScreen
                   ? "bg-[#00a884] hover:bg-[#008f72]"
                   : "bg-[#6a2ff0] hover:bg-[#5a22db]",
               )}
             >
               <Send className="size-3.5" />
-              {isChannelScoped && urlChannel !== "meta"
-                ? `Send ${CHANNEL_STYLE[urlChannel]?.label || ""}`.trim()
-                : "Compose"}
+              <span className="hidden sm:inline">
+                {isChannelScoped && urlChannel !== "meta"
+                  ? `Send ${CHANNEL_STYLE[urlChannel]?.label || ""}`.trim()
+                  : "Compose"}
+              </span>
+              <span className="sm:hidden">New</span>
             </Button>
           )}
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList className="shrink-0 overflow-visible">
+      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0 lg:gap-2.5">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2 lg:flex-wrap lg:border-b-0 lg:px-0 lg:py-0",
+            tab === "inbox" && mobileChatOpen && "hidden lg:flex",
+            tab !== "inbox" && "hidden lg:flex",
+          )}
+        >
+          <TabsList className="hidden shrink-0 overflow-visible lg:flex">
             {showInboxTab && (
               <TabsTrigger value="inbox" className="gap-1.5 text-xs">
                 <Inbox className="size-3.5" />
@@ -1235,7 +1260,7 @@ export default function CommunicationsPage() {
           </TabsList>
 
           {tab === "inbox" && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-initial lg:flex-wrap lg:overflow-visible">
               {INBOX_VIEWS.map((v) => {
                 const count =
                   v.key === "mine"
@@ -1256,7 +1281,7 @@ export default function CommunicationsPage() {
                     type="button"
                     onClick={() => setConvView(v.key)}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
+                      "inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-all cursor-pointer lg:px-2.5 lg:text-[11px]",
                       active
                         ? isWaScreen
                           ? "border-[#00a884] bg-[#00a884] text-white shadow-xs"
@@ -1314,12 +1339,15 @@ export default function CommunicationsPage() {
 
         {/* ── TAB 1: TEAM INBOX ───────────────────────────────────────── */}
         <TabsContent value="inbox" className="m-0 min-h-0 flex-1 flex-col data-[state=active]:flex">
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[370px_1fr]">
-              {/* Conversations list */}
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-0 lg:grid-cols-[370px_1fr] lg:gap-4">
+              {/* Conversations list — full screen on mobile when no chat is open */}
               <StudioSection
                 index={2}
                 noPadding
-                className="flex h-full min-h-0 flex-col"
+                className={cn(
+                  "flex h-full min-h-0 flex-col rounded-none border-x-0 border-t-0 lg:rounded-2xl lg:border",
+                  mobileChatOpen && "hidden lg:flex",
+                )}
                 bodyClassName="flex min-h-0 flex-1 flex-col"
               >
                 <div className="flex items-center gap-2 border-b border-border p-3">
@@ -1505,11 +1533,14 @@ export default function CommunicationsPage() {
                 </div>
               </StudioSection>
 
-              {/* Active thread pane */}
+              {/* Active thread pane — full screen on mobile when a chat is opened */}
               <StudioSection
                 index={3}
                 noPadding
-                className="flex h-full min-h-0 flex-col"
+                className={cn(
+                  "flex h-full min-h-0 flex-col rounded-none border-x-0 border-t-0 lg:rounded-2xl lg:border",
+                  !mobileChatOpen && "hidden lg:flex",
+                )}
                 bodyClassName="flex min-h-0 flex-1 flex-col"
               >
                 {!selectedConv ? (
@@ -1526,9 +1557,17 @@ export default function CommunicationsPage() {
                   </div>
                 ) : (
                   <>
-                    {/* Single-row compact chat header */}
-                    <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
-                      <div className="flex min-w-0 items-center gap-2">
+                    {/* Single-row compact chat header (mobile: Back + Contact + Info Sheet) */}
+                    <div className="shrink-0 flex items-center justify-between gap-2 border-b border-border px-2.5 py-2 lg:flex-wrap lg:px-3.5">
+                      <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setMobileChatOpen(false)}
+                          aria-label="Back to chats"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted lg:hidden cursor-pointer"
+                        >
+                          <ArrowLeft className="size-4.5" />
+                        </button>
                         <ContactAvatar
                           name={selectedConv.contact_name || selectedConv.lead?.name}
                           contact={selectedConv.contact}
@@ -1582,7 +1621,36 @@ export default function CommunicationsPage() {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      {/* Mobile compact right actions: Call + Bottom Sheet trigger */}
+                      <div className="flex shrink-0 items-center gap-1 lg:hidden">
+                        {selectedConv.channel === "whatsapp" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 rounded-full p-0"
+                            disabled={!waCapabilities?.enabled || callingNow || selectedConv.is_blocked}
+                            aria-label={waCapabilities?.enabled ? "Call" : "Calling disabled"}
+                            onClick={() => startWhatsAppCall(selectedConv)}
+                          >
+                            {waCapabilities?.enabled ? (
+                              <PhoneCall className="size-4 text-[#00a884]" />
+                            ) : (
+                              <PhoneOff className="size-4 text-muted-foreground" />
+                            )}
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 w-8 rounded-full p-0"
+                          aria-label="Chat details and actions"
+                          onClick={() => setMobileInfoOpen(true)}
+                        >
+                          <MoreVertical className="size-4" />
+                        </Button>
+                      </div>
+
+                      <div className="hidden flex-wrap items-center gap-1.5 lg:flex">
                         {canUpdate && (
                           <>
                             <Select
@@ -2087,7 +2155,7 @@ export default function CommunicationsPage() {
                           </div>
 
                           {composerMode === "reply" && replyTemplates.length > 0 && (
-                            <div className="flex items-center gap-1.5">
+                            <div className="hidden items-center gap-1.5 sm:flex">
                               <Sparkles className="size-3.5 text-[#6a2ff0] dark:text-[#c3a6ff]" />
                               <Select
                                 value=""
@@ -2114,7 +2182,7 @@ export default function CommunicationsPage() {
                           )}
 
                           {composerMode === "note" && (
-                            <div className="flex items-center gap-1.5">
+                            <div className="hidden items-center gap-1.5 sm:flex">
                               <AtSign className="size-3.5 text-amber-600" />
                               <Select
                                 value=""
@@ -2414,7 +2482,7 @@ export default function CommunicationsPage() {
         </TabsContent>
 
         {/* ── TAB 1B: WHATSAPP CALLS & RECORDINGS ─────────────────────── */}
-        <TabsContent value="calls" className="m-0 min-h-0 flex-1 overflow-y-auto pb-2">
+        <TabsContent value="calls" className="m-0 min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4 lg:px-0 lg:pt-0 lg:pb-2">
           <CallLogsPanel
             token={token}
             capabilities={waCapabilities}
@@ -2427,7 +2495,7 @@ export default function CommunicationsPage() {
         </TabsContent>
 
         {/* ── TAB 2: OUTBOX ───────────────────────────────────────────── */}
-        <TabsContent value="outbox" className="m-0 min-h-0 flex-1 overflow-y-auto pb-2">
+        <TabsContent value="outbox" className="m-0 min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4 lg:px-0 lg:pt-0 lg:pb-2">
           <StudioSection
             index={2}
             title="Outbound Delivery Log"
@@ -2654,7 +2722,7 @@ export default function CommunicationsPage() {
         </TabsContent>
 
         {/* ── TAB 3: TEMPLATES ────────────────────────────────────────── */}
-        <TabsContent value="templates" className="m-0 min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-2 data-[state=active]:flex">
+        <TabsContent value="templates" className="m-0 min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pt-3 pb-4 data-[state=active]:flex lg:px-0 lg:pt-0 lg:pb-2">
           <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-border bg-card p-3.5">
             <div className="relative min-w-52 flex-1 max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -2960,6 +3028,312 @@ export default function CommunicationsPage() {
         </TabsContent>
 
       </Tabs>
+
+      {/* Mobile WhatsApp-style Bottom Navigation Bar (hidden inside active chat) */}
+      {!(tab === "inbox" && mobileChatOpen) && (
+        <nav
+          aria-label="Communications navigation"
+          className="shrink-0 flex h-14 items-center justify-around border-t border-border bg-card/95 px-1 backdrop-blur-md lg:hidden"
+        >
+          {[
+            showInboxTab && { key: "inbox", label: "Chats", icon: Inbox, badge: stats?.unread_conversations || 0, tone: isWaScreen ? "bg-[#00a884]" : "bg-[#6a2ff0]" },
+            showOutboxTab && { key: "outbox", label: "Outbox", icon: Send, badge: stats?.failed_count || 0, tone: "bg-red-500" },
+            showCallsTab && { key: "calls", label: "Calls", icon: waCapabilities?.enabled ? PhoneCall : PhoneOff, badge: stats?.calls_today || 0, tone: "bg-emerald-500" },
+            showTemplatesTab && { key: "templates", label: "Templates", icon: FileText, badge: 0, tone: "" },
+          ]
+            .filter(Boolean)
+            .map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  className={cn(
+                    "relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10.5px] font-semibold transition-colors cursor-pointer",
+                    active
+                      ? isWaScreen
+                        ? "text-[#00a884]"
+                        : "text-[#6a2ff0]"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "relative flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                      active &&
+                        (isWaScreen
+                          ? "bg-[#00a884]/15"
+                          : "bg-[#6a2ff0]/15"),
+                    )}
+                  >
+                    <Icon className="size-4" strokeWidth={active ? 2.2 : 1.9} />
+                    {item.badge > 0 && (
+                      <span
+                        className={cn(
+                          "absolute -top-0.5 right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white tabular-nums",
+                          item.tone,
+                        )}
+                      >
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    )}
+                  </span>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          {canOverview && (
+            <Link
+              href="/communications/overview"
+              className="flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10.5px] font-semibold text-muted-foreground hover:text-foreground"
+            >
+              <span className="flex h-7 w-12 items-center justify-center rounded-full">
+                <BarChart3 className="size-4" strokeWidth={1.9} />
+              </span>
+              <span>Stats</span>
+            </Link>
+          )}
+        </nav>
+      )}
+
+      {/* Mobile Bottom Sheet for Chat Details & Actions */}
+      <Sheet open={mobileInfoOpen && Boolean(selectedConv)} onOpenChange={setMobileInfoOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85vh] overflow-y-auto rounded-t-3xl border-t border-border bg-card px-5 pb-6 pt-4 lg:hidden"
+        >
+          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-foreground/30" />
+          <SheetHeader className="p-0 pb-3 text-left">
+            <SheetTitle className="flex items-center gap-3">
+              {selectedConv && (
+                <ContactAvatar
+                  name={selectedConv.contact_name || selectedConv.lead?.name}
+                  contact={selectedConv.contact}
+                  channel={selectedConv.channel}
+                  size="md"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-semibold">
+                  {selectedConv?.contact_name || selectedConv?.lead?.name || selectedConv?.contact}
+                </div>
+                <div className="font-mono text-[11.5px] font-normal text-muted-foreground">
+                  {selectedConv?.contact}
+                </div>
+              </div>
+            </SheetTitle>
+          </SheetHeader>
+
+          {selectedConv && (
+            <div className="flex flex-col gap-4">
+              {canUpdate && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold text-muted-foreground">Assignee</span>
+                    <Select
+                      value={selectedConv.assignee_id || "unassigned"}
+                      onValueChange={(v) => assignConversation(selectedConv, v)}
+                    >
+                      <SelectTrigger className="h-10 bg-background text-xs">
+                        <SelectValue placeholder="Assign..." />
+                      </SelectTrigger>
+                      <SelectContent searchable searchPlaceholder="Search teammate...">
+                        <SelectItem value="unassigned">Unassigned</SelectItem>
+                        {users.map((u) => (
+                          <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold text-muted-foreground">Status</span>
+                    <Select
+                      value={selectedConv.status}
+                      onValueChange={(v) => updateConvMeta(selectedConv, { status: v }, `Status set to ${v}.`)}
+                    >
+                      <SelectTrigger className="h-10 bg-background text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="open">Open</SelectItem>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="snoozed">Snoozed</SelectItem>
+                        <SelectItem value="closed">Closed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold text-muted-foreground">Priority</span>
+                    <Select
+                      value={selectedConv.priority || "medium"}
+                      onValueChange={(v) => updateConvMeta(selectedConv, { priority: v }, `Priority set to ${v}.`)}
+                    >
+                      <SelectTrigger className="h-10 bg-background text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">Low</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="high">High</SelectItem>
+                        <SelectItem value="urgent">Urgent</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              {canUpdate && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[11px] font-semibold text-muted-foreground">Labels</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(selectedConv.labels || []).map((lbl) => (
+                      <span
+                        key={lbl}
+                        className="inline-flex h-7 items-center gap-1 rounded-full border border-[#00a884]/30 bg-[#00a884]/10 px-2.5 text-[11px] font-medium text-[#00a884]"
+                      >
+                        <Tag className="size-3" />
+                        {lbl}
+                        <button type="button" onClick={() => removeLabel(lbl)} className="cursor-pointer">
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ))}
+                    <form onSubmit={addLabel} className="inline-flex items-center">
+                      <Input
+                        className="h-8 w-28 bg-background px-2.5 text-xs"
+                        placeholder="+ add label"
+                        value={labelDraft}
+                        onChange={(e) => setLabelDraft(e.target.value)}
+                      />
+                    </form>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                {canUpdate && (
+                  <Button
+                    type="button"
+                    variant={selectedConv.is_flagged ? "default" : "outline"}
+                    className={cn(
+                      "h-10 justify-start text-xs",
+                      selectedConv.is_flagged && "bg-amber-500 text-white hover:bg-amber-600",
+                    )}
+                    onClick={() =>
+                      updateConvMeta(
+                        selectedConv,
+                        { is_flagged: !selectedConv.is_flagged },
+                        !selectedConv.is_flagged ? "Conversation flagged." : "Flag cleared.",
+                      )
+                    }
+                  >
+                    <Flag className="size-4" />
+                    {selectedConv.is_flagged ? "Flagged" : "Flag chat"}
+                  </Button>
+                )}
+
+                {canUpdate && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 justify-start text-xs"
+                    onClick={() =>
+                      updateConvMeta(
+                        selectedConv,
+                        { is_muted: !selectedConv.is_muted },
+                        selectedConv.is_muted ? "Notifications unmuted." : "Notifications muted.",
+                      )
+                    }
+                  >
+                    {selectedConv.is_muted ? <BellOff className="size-4" /> : <Bell className="size-4" />}
+                    {selectedConv.is_muted ? "Unmute" : "Mute alerts"}
+                  </Button>
+                )}
+
+                {selectedConv.lead?.id ? (
+                  <Button variant="outline" className="h-10 justify-start text-xs" asChild>
+                    <Link href={`/leads/${selectedConv.lead.id}`}>
+                      <ExternalLink className="size-4" />
+                      View Lead
+                    </Link>
+                  </Button>
+                ) : canCreateLead ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 justify-start border-emerald-500/40 text-xs text-emerald-600"
+                    onClick={() => {
+                      setMobileInfoOpen(false);
+                      setConvertModalOpen(true);
+                    }}
+                  >
+                    <UserPlus className="size-4" />
+                    Convert to Lead
+                  </Button>
+                ) : null}
+
+                {canUpdate && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 justify-start text-xs"
+                    onClick={() => {
+                      setMobileInfoOpen(false);
+                      setLinkModalOpen(true);
+                    }}
+                  >
+                    <Link2 className="size-4" />
+                    Link Lead/Student
+                  </Button>
+                )}
+
+                {selectedConv.student?.id && (
+                  <Button variant="outline" className="h-10 justify-start text-xs" asChild>
+                    <Link href={`/students/${selectedConv.student.id}`}>
+                      <GraduationCap className="size-4" />
+                      View Student
+                    </Link>
+                  </Button>
+                )}
+
+                {canUpdate && (
+                  selectedConv.is_blocked ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 justify-start text-xs"
+                      onClick={() => {
+                        setMobileInfoOpen(false);
+                        unblockConversation(selectedConv);
+                      }}
+                    >
+                      <Ban className="size-4" />
+                      Unblock contact
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 justify-start border-red-500/30 text-xs text-red-600"
+                      onClick={() => {
+                        setMobileInfoOpen(false);
+                        setBlockModalOpen(true);
+                      }}
+                    >
+                      <Ban className="size-4" />
+                      Block / Spam
+                    </Button>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
 
       <ComposeMessageModal
         open={composeOpen}

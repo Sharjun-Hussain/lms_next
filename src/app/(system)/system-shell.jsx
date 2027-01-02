@@ -83,7 +83,7 @@ function ShellContent({ children }) {
             key={pathname}
             className={
               isViewportLocked
-                ? "mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col px-3 py-2.5 sm:px-5 animate-page-enter"
+                ? "mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col px-0 py-0 lg:px-5 lg:py-2.5 animate-page-enter"
                 : "mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 animate-page-enter"
             }
           >

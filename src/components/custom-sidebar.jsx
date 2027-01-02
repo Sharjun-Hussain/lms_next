@@ -478,7 +478,10 @@ export function CustomSidebar() {
         type="button"
         aria-label={isMobileSidebarOpen ? "Close menu" : "Open menu"}
         onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-        className="md:hidden fixed bottom-6 right-6 z-100 p-4 rounded-full bg-[#6a2ff0] text-white shadow-xl shadow-[#6a2ff0]/30 hover:scale-105 active:scale-95 transition-transform"
+        className={cn(
+          "md:hidden fixed bottom-6 right-6 z-100 p-4 rounded-full bg-[#6a2ff0] text-white shadow-xl shadow-[#6a2ff0]/30 hover:scale-105 active:scale-95 transition-transform",
+          pathname === "/communications" && "hidden",
+        )}
       >
         {isMobileSidebarOpen ? (
           <X className="size-6" />
