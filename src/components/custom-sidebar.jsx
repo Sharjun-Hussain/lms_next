@@ -38,7 +38,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import css from "@/components/navigation/sidebar.module.css";
-import { InstituteSwitcher } from "@/components/navigation/InstituteSwitcher";
 import {
   AccountFace,
   AccountMenuContent,
@@ -743,7 +742,6 @@ export function CustomSidebar() {
           </nav>
 
           <div className="mt-auto flex shrink-0 flex-col items-center gap-2.5 px-2 pt-4 pb-2">
-            <InstituteSwitcher compact />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -868,9 +866,8 @@ export function CustomSidebar() {
               </div>
             </div>
 
-            {/* Institute Branding & Switcher */}
+            {/* Institute Branding */}
             <div className="mt-auto flex flex-col gap-2.5 border-t border-border pt-4">
-              <InstituteSwitcher />
               <div className="flex items-center gap-3">
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70">
                   <Store className="size-[18px]" />

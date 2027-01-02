@@ -12,6 +12,7 @@ import { useSchoolData } from "@/components/school/useSchoolData";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -82,43 +83,61 @@ export default function SchoolSubjectsPage() {
 
 			{canUpdate && (
 				<StudioSection index={1} title="Assign Subject & Teacher to Class" icon={Plus} tone="emerald">
-					<form onSubmit={assignSubject} className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
-						<Select value={assignDraft.school_class_id} onValueChange={(v) => setAssignDraft((p) => ({ ...p, school_class_id: v }))}>
-							<SelectTrigger><SelectValue placeholder="Choose class..." /></SelectTrigger>
-							<SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-						</Select>
-						<Select value={assignDraft.subject_id} onValueChange={(v) => setAssignDraft((p) => ({ ...p, subject_id: v }))}>
-							<SelectTrigger><SelectValue placeholder="Choose subject..." /></SelectTrigger>
-							<SelectContent>{subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.code ? `${s.code} · ` : ""}{s.name}</SelectItem>)}</SelectContent>
-						</Select>
-						<Select value={assignDraft.teacher_id || "none"} onValueChange={(v) => setAssignDraft((p) => ({ ...p, teacher_id: v === "none" ? "" : v }))}>
-							<SelectTrigger><SelectValue placeholder="Choose teacher..." /></SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">No teacher yet</SelectItem>
-								{users.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
-							</SelectContent>
-						</Select>
-						<Button type="submit">Assign Teacher</Button>
+					<form onSubmit={assignSubject} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Class / Section *</Label>
+							<Select value={assignDraft.school_class_id} onValueChange={(v) => setAssignDraft((p) => ({ ...p, school_class_id: v }))}>
+								<SelectTrigger className="w-full"><SelectValue placeholder="Choose class..." /></SelectTrigger>
+								<SelectContent searchable>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Subject *</Label>
+							<Select value={assignDraft.subject_id} onValueChange={(v) => setAssignDraft((p) => ({ ...p, subject_id: v }))}>
+								<SelectTrigger className="w-full"><SelectValue placeholder="Choose subject..." /></SelectTrigger>
+								<SelectContent searchable>{subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.code ? `${s.code} · ` : ""}{s.name}</SelectItem>)}</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Assigned Teacher</Label>
+							<Select value={assignDraft.teacher_id || "none"} onValueChange={(v) => setAssignDraft((p) => ({ ...p, teacher_id: v === "none" ? "" : v }))}>
+								<SelectTrigger className="w-full"><SelectValue placeholder="Choose teacher..." /></SelectTrigger>
+								<SelectContent searchable>
+									<SelectItem value="none">No teacher yet</SelectItem>
+									{users.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+								</SelectContent>
+							</Select>
+						</div>
+						<Button type="submit" className="h-9">Assign Teacher</Button>
 					</form>
 				</StudioSection>
 			)}
 
 			<StudioSection index={2} title="Subject Catalog" icon={BookOpen} tone="amber" noPadding>
 				{canCreate && (
-					<form onSubmit={addSubject} className="grid grid-cols-1 gap-2.5 border-b border-border p-4 sm:grid-cols-4">
-						<Input placeholder="Code (e.g. MAT)" value={newSubject.code} onChange={(e) => setNewSubject((p) => ({ ...p, code: e.target.value }))} />
-						<Input placeholder="Subject name *" value={newSubject.name} onChange={(e) => setNewSubject((p) => ({ ...p, name: e.target.value }))} />
-						<Select value={newSubject.category} onValueChange={(v) => setNewSubject((p) => ({ ...p, category: v }))}>
-							<SelectTrigger><SelectValue /></SelectTrigger>
-							<SelectContent>
-								<SelectItem value="core">Core</SelectItem>
-								<SelectItem value="optional">Optional</SelectItem>
-								<SelectItem value="stream">A/L Stream</SelectItem>
-								<SelectItem value="aesthetic">Aesthetic</SelectItem>
-								<SelectItem value="religion">Religion</SelectItem>
-							</SelectContent>
-						</Select>
-						<Button type="submit"><Plus className="size-4" /> Add Subject</Button>
+					<form onSubmit={addSubject} className="grid grid-cols-1 items-end gap-3 border-b border-border p-4 sm:grid-cols-4">
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Subject Code</Label>
+							<Input placeholder="e.g. MAT" value={newSubject.code} onChange={(e) => setNewSubject((p) => ({ ...p, code: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Subject Name *</Label>
+							<Input placeholder="e.g. Mathematics" value={newSubject.name} onChange={(e) => setNewSubject((p) => ({ ...p, name: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Category</Label>
+							<Select value={newSubject.category} onValueChange={(v) => setNewSubject((p) => ({ ...p, category: v }))}>
+								<SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+								<SelectContent>
+									<SelectItem value="core">Core</SelectItem>
+									<SelectItem value="optional">Optional</SelectItem>
+									<SelectItem value="stream">A/L Stream</SelectItem>
+									<SelectItem value="aesthetic">Aesthetic</SelectItem>
+									<SelectItem value="religion">Religion</SelectItem>
+								</SelectContent>
+							</Select>
+						</div>
+						<Button type="submit" className="h-9"><Plus className="size-4" /> Add Subject</Button>
 					</form>
 				)}
 

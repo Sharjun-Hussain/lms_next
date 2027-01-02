@@ -13,6 +13,7 @@ import { useSchoolData } from "@/components/school/useSchoolData";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -97,28 +98,43 @@ export default function SchoolEventsPage() {
 
 			<StudioSection index={1} title="Scheduled Events" icon={CalendarDays} tone="emerald" noPadding>
 				{canCreate && (
-					<form onSubmit={addEvent} className="grid grid-cols-1 gap-2.5 border-b border-border p-4 sm:grid-cols-6">
-						<Input placeholder="Event title *" className="sm:col-span-2" value={draft.title} onChange={(e) => setDraft((p) => ({ ...p, title: e.target.value }))} />
-						<Select value={draft.category} onValueChange={(v) => setDraft((p) => ({ ...p, category: v }))}>
-							<SelectTrigger><SelectValue /></SelectTrigger>
-							<SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}</SelectContent>
-						</Select>
-						<Input type="datetime-local" value={draft.start_at} onChange={(e) => setDraft((p) => ({ ...p, start_at: e.target.value }))} />
-						<Select value={draft.target_scope} onValueChange={(v) => setDraft((p) => ({ ...p, target_scope: v }))}>
-							<SelectTrigger><SelectValue /></SelectTrigger>
-							<SelectContent>
-								<SelectItem value="all">Whole School</SelectItem>
-								<SelectItem value="grade">Specific Grade</SelectItem>
-								<SelectItem value="staff">Staff</SelectItem>
-								<SelectItem value="parents">Parents</SelectItem>
-							</SelectContent>
-						</Select>
-						<Button type="submit"><Plus className="size-4" /> Add Event</Button>
-						{draft.target_scope === "grade" && (
-							<Select value={draft.target_grade_id} onValueChange={(v) => setDraft((p) => ({ ...p, target_grade_id: v }))}>
-								<SelectTrigger className="sm:col-span-2"><SelectValue placeholder="Choose grade..." /></SelectTrigger>
-								<SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+					<form onSubmit={addEvent} className="grid grid-cols-1 items-end gap-3 border-b border-border p-4 sm:grid-cols-6">
+						<div className="min-w-0 space-y-1.5 sm:col-span-2">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Event Title *</Label>
+							<Input placeholder="e.g. Annual Sports Meet" value={draft.title} onChange={(e) => setDraft((p) => ({ ...p, title: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Category</Label>
+							<Select value={draft.category} onValueChange={(v) => setDraft((p) => ({ ...p, category: v }))}>
+								<SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+								<SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}</SelectContent>
 							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Start Date &amp; Time *</Label>
+							<Input type="datetime-local" value={draft.start_at} onChange={(e) => setDraft((p) => ({ ...p, start_at: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Audience</Label>
+							<Select value={draft.target_scope} onValueChange={(v) => setDraft((p) => ({ ...p, target_scope: v }))}>
+								<SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+								<SelectContent>
+									<SelectItem value="all">Whole School</SelectItem>
+									<SelectItem value="grade">Specific Grade</SelectItem>
+									<SelectItem value="staff">Staff</SelectItem>
+									<SelectItem value="parents">Parents</SelectItem>
+								</SelectContent>
+							</Select>
+						</div>
+						<Button type="submit" className="h-9"><Plus className="size-4" /> Add Event</Button>
+						{draft.target_scope === "grade" && (
+							<div className="min-w-0 space-y-1.5 sm:col-span-2">
+								<Label className="whitespace-nowrap text-xs text-muted-foreground">Target Grade</Label>
+								<Select value={draft.target_grade_id} onValueChange={(v) => setDraft((p) => ({ ...p, target_grade_id: v }))}>
+									<SelectTrigger className="w-full"><SelectValue placeholder="Choose grade..." /></SelectTrigger>
+									<SelectContent searchable>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+								</Select>
+							</div>
 						)}
 					</form>
 				)}

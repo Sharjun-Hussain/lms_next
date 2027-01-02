@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -164,41 +165,50 @@ export default function SchoolDocumentsPage() {
 				tone="sky"
 				noPadding
 			>
-				<div className="flex flex-wrap items-center gap-2.5 border-b border-border p-4">
-					<div className="relative min-w-52 flex-1">
-						<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-						<Input
-							className="h-9 pl-9"
-							placeholder="Search student name or index number..."
-							value={search}
-							onChange={(e) => setSearch(e.target.value)}
-						/>
+				<div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
+					<div className="min-w-52 flex-1 space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">Search Student / Index No</Label>
+						<div className="relative">
+							<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+							<Input
+								className="h-9 pl-9"
+								placeholder="Search student name or index number..."
+								value={search}
+								onChange={(e) => setSearch(e.target.value)}
+							/>
+						</div>
 					</div>
-					<Select value={docType} onValueChange={setDocType}>
-						<SelectTrigger className="h-9 w-44">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="all">All types</SelectItem>
-							{DOC_TYPES.map((dt) => (
-								<SelectItem key={dt} value={dt} className="capitalize">
-									{dt.replace(/_/g, " ")}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					<Select value={verifiedFilter} onValueChange={setVerifiedFilter}>
-						<SelectTrigger className="h-9 w-36">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="all">All statuses</SelectItem>
-							<SelectItem value="verified">Verified</SelectItem>
-							<SelectItem value="pending">Pending</SelectItem>
-						</SelectContent>
-					</Select>
+					<div className="space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">Document Type</Label>
+						<Select value={docType} onValueChange={setDocType}>
+							<SelectTrigger className="h-9 w-44">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All types</SelectItem>
+								{DOC_TYPES.map((dt) => (
+									<SelectItem key={dt} value={dt} className="capitalize">
+										{dt.replace(/_/g, " ")}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					<div className="space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">Verification Status</Label>
+						<Select value={verifiedFilter} onValueChange={setVerifiedFilter}>
+							<SelectTrigger className="h-9 w-36">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All statuses</SelectItem>
+								<SelectItem value="verified">Verified</SelectItem>
+								<SelectItem value="pending">Pending</SelectItem>
+							</SelectContent>
+						</Select>
+					</div>
 					{canUpdate && selected.length > 0 && (
-						<Button size="sm" onClick={bulkVerify}>
+						<Button size="sm" className="h-9" onClick={bulkVerify}>
 							<CheckCircle2 className="size-3.5" /> Verify ({selected.length})
 						</Button>
 					)}

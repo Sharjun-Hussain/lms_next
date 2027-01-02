@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -313,26 +314,32 @@ export function SchoolMarksTab({
 					{canManage && (
 						<form
 							onSubmit={addTerm}
-							className="ml-auto flex flex-wrap items-center gap-2"
+							className="ml-auto flex flex-wrap items-end gap-2"
 						>
-							<Select value={termYearId} onValueChange={setTermYearId}>
-								<SelectTrigger className="h-8 w-32 text-xs">
-									<SelectValue placeholder="Year" />
-								</SelectTrigger>
-								<SelectContent>
-									{years.map((y) => (
-										<SelectItem key={y.id} value={y.id}>
-											{y.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<Input
-								className="h-8 w-36 text-xs"
-								placeholder="e.g. Term 1"
-								value={newTermName}
-								onChange={(e) => setNewTermName(e.target.value)}
-							/>
+							<div className="space-y-1">
+								<Label className="whitespace-nowrap text-[11px] text-muted-foreground">Academic Year</Label>
+								<Select value={termYearId} onValueChange={setTermYearId}>
+									<SelectTrigger className="h-8 w-32 text-xs">
+										<SelectValue placeholder="Year" />
+									</SelectTrigger>
+									<SelectContent>
+										{years.map((y) => (
+											<SelectItem key={y.id} value={y.id}>
+												{y.name}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+							<div className="space-y-1">
+								<Label className="whitespace-nowrap text-[11px] text-muted-foreground">Term Name</Label>
+								<Input
+									className="h-8 w-36 text-xs"
+									placeholder="e.g. Term 1"
+									value={newTermName}
+									onChange={(e) => setNewTermName(e.target.value)}
+								/>
+							</div>
 							<Button type="submit" size="sm" className="h-8 text-xs">
 								<Plus className="size-3.5" /> Add Term
 							</Button>
@@ -367,47 +374,62 @@ export function SchoolMarksTab({
 				tone="sky"
 				noPadding
 			>
-				<div className="flex flex-wrap items-center gap-2.5 border-b border-border p-4">
-					<Select value={selectedTermId} onValueChange={setSelectedTermId}>
-						<SelectTrigger className="h-9 w-44">
-							<SelectValue placeholder="Select term" />
-						</SelectTrigger>
-						<SelectContent>
-							{terms.map((t) => (
-								<SelectItem key={t.id} value={t.id}>
-									{t.name} {t.academic_year?.name ? `(${t.academic_year.name})` : ""}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					<Select value={selectedClassId} onValueChange={setSelectedClassId}>
-						<SelectTrigger className="h-9 w-52">
-							<SelectValue placeholder="Select class" />
-						</SelectTrigger>
-						<SelectContent>
-							{classes.map((c) => (
-								<SelectItem key={c.id} value={c.id}>
-									{c.name}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					<Select
-						value={selectedSubjectId}
-						onValueChange={setSelectedSubjectId}
-					>
-						<SelectTrigger className="h-9 w-52">
-							<SelectValue placeholder="Select subject" />
-						</SelectTrigger>
-						<SelectContent>
-							{subjects.map((s) => (
-								<SelectItem key={s.id} value={s.id}>
-									{s.code ? `${s.code} · ` : ""}
-									{s.name}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+				<div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
+					<div className="min-w-44 space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">
+							Academic Term
+						</Label>
+						<Select value={selectedTermId} onValueChange={setSelectedTermId}>
+							<SelectTrigger className="h-9 w-48">
+								<SelectValue placeholder="Select term" />
+							</SelectTrigger>
+							<SelectContent>
+								{terms.map((t) => (
+									<SelectItem key={t.id} value={t.id}>
+										{t.name} {t.academic_year?.name ? `(${t.academic_year.name})` : ""}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					<div className="min-w-48 space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">
+							Class / Section
+						</Label>
+						<Select value={selectedClassId} onValueChange={setSelectedClassId}>
+							<SelectTrigger className="h-9 w-52">
+								<SelectValue placeholder="Select class" />
+							</SelectTrigger>
+							<SelectContent searchable>
+								{classes.map((c) => (
+									<SelectItem key={c.id} value={c.id}>
+										{c.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					<div className="min-w-48 space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">
+							Subject
+						</Label>
+						<Select
+							value={selectedSubjectId}
+							onValueChange={setSelectedSubjectId}
+						>
+							<SelectTrigger className="h-9 w-52">
+								<SelectValue placeholder="Select subject" />
+							</SelectTrigger>
+							<SelectContent searchable>
+								{subjects.map((s) => (
+									<SelectItem key={s.id} value={s.id}>
+										{s.code ? `${s.code} · ` : ""}
+										{s.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
 
 					<div className="ml-auto flex flex-wrap items-center gap-2">
 						{canEnterMarks && (

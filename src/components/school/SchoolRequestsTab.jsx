@@ -191,21 +191,24 @@ export function SchoolRequestsTab({
 				tone="violet"
 				noPadding
 			>
-				<div className="flex flex-wrap items-center gap-2.5 border-b border-border p-4">
-					<Select value={statusFilter} onValueChange={setStatusFilter}>
-						<SelectTrigger className="h-9 w-40">
-							<SelectValue placeholder="Status" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="all">All statuses</SelectItem>
-							<SelectItem value="pending">Pending</SelectItem>
-							<SelectItem value="in_progress">In progress</SelectItem>
-							<SelectItem value="ready">Ready</SelectItem>
-							<SelectItem value="rejected">Rejected</SelectItem>
-						</SelectContent>
-					</Select>
+				<div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
+					<div className="space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">Filter by Status</Label>
+						<Select value={statusFilter} onValueChange={setStatusFilter}>
+							<SelectTrigger className="h-9 w-44">
+								<SelectValue placeholder="Status" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All statuses</SelectItem>
+								<SelectItem value="pending">Pending</SelectItem>
+								<SelectItem value="in_progress">In progress</SelectItem>
+								<SelectItem value="ready">Ready</SelectItem>
+								<SelectItem value="rejected">Rejected</SelectItem>
+							</SelectContent>
+						</Select>
+					</div>
 					{canCreate && (
-						<Button size="sm" className="ml-auto" onClick={() => setOpen(true)}>
+						<Button size="sm" className="ml-auto h-9" onClick={() => setOpen(true)}>
 							<Plus className="size-4" /> New Request
 						</Button>
 					)}
@@ -263,7 +266,7 @@ export function SchoolRequestsTab({
 													<SelectTrigger className="h-8 w-40 text-xs">
 														<SelectValue placeholder="Assign staff" />
 													</SelectTrigger>
-													<SelectContent>
+													<SelectContent searchable>
 														<SelectItem value="none">Unassigned</SelectItem>
 														{users.map((u) => (
 															<SelectItem key={u.id} value={u.id}>
@@ -399,7 +402,7 @@ export function SchoolRequestsTab({
 									<SelectTrigger>
 										<SelectValue placeholder="Choose enrolled student..." />
 									</SelectTrigger>
-									<SelectContent>
+									<SelectContent searchable>
 										{students.map((s) => (
 											<SelectItem key={s.id} value={s.id}>
 												{s.full_name} ({s.index_number || s.enrollment_no})
@@ -443,7 +446,7 @@ export function SchoolRequestsTab({
 										<SelectTrigger>
 											<SelectValue placeholder="Notify Admins" />
 										</SelectTrigger>
-										<SelectContent>
+										<SelectContent searchable>
 											<SelectItem value="auto">Notify All Admins</SelectItem>
 											{users.map((u) => (
 												<SelectItem key={u.id} value={u.id}>

@@ -22,6 +22,7 @@ import { useSchoolData } from "@/components/school/useSchoolData";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -133,30 +134,39 @@ export default function SchoolEnrollmentsPage() {
 			)}
 
 			<StudioSection index={1} title="Enrolled Students" icon={Users} tone="emerald" noPadding>
-				<div className="flex flex-wrap items-center gap-2.5 border-b border-border p-4">
-					<div className="relative min-w-52 flex-1">
-						<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-						<Input
-							className="h-9 pl-9"
-							placeholder="Search index number, student, or guardian..."
-							value={search}
-							onChange={(e) => setSearch(e.target.value)}
-						/>
+				<div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
+					<div className="min-w-52 flex-1 space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">Search Student / Index No / Guardian</Label>
+						<div className="relative">
+							<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+							<Input
+								className="h-9 pl-9"
+								placeholder="Search index number, student, or guardian..."
+								value={search}
+								onChange={(e) => setSearch(e.target.value)}
+							/>
+						</div>
 					</div>
-					<Select value={yearFilter} onValueChange={setYearFilter}>
-						<SelectTrigger className="h-9 w-36"><SelectValue placeholder="All years" /></SelectTrigger>
-						<SelectContent>
-							<SelectItem value="all">All years</SelectItem>
-							{years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
-						</SelectContent>
-					</Select>
-					<Select value={gradeFilter} onValueChange={setGradeFilter}>
-						<SelectTrigger className="h-9 w-36"><SelectValue placeholder="All grades" /></SelectTrigger>
-						<SelectContent>
-							<SelectItem value="all">All grades</SelectItem>
-							{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
-						</SelectContent>
-					</Select>
+					<div className="space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">Academic Year</Label>
+						<Select value={yearFilter} onValueChange={setYearFilter}>
+							<SelectTrigger className="h-9 w-36"><SelectValue placeholder="All years" /></SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All years</SelectItem>
+								{years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
+							</SelectContent>
+						</Select>
+					</div>
+					<div className="space-y-1.5">
+						<Label className="whitespace-nowrap text-xs text-muted-foreground">Grade</Label>
+						<Select value={gradeFilter} onValueChange={setGradeFilter}>
+							<SelectTrigger className="h-9 w-36"><SelectValue placeholder="All grades" /></SelectTrigger>
+							<SelectContent searchable>
+								<SelectItem value="all">All grades</SelectItem>
+								{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
+							</SelectContent>
+						</Select>
+					</div>
 				</div>
 
 				{loading ? (

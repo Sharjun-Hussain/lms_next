@@ -15,6 +15,7 @@ import { StudioSection } from "@/components/design/StudioPrimitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -216,41 +217,55 @@ export function SchoolFundingTab({
 				{canManage && (
 					<form
 						onSubmit={addFund}
-						className="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-5"
+						className="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-5"
 					>
-						<Input
-							placeholder="Fund / campaign name *"
-							className="sm:col-span-2"
-							value={newFund.name}
-							onChange={(e) =>
-								setNewFund((p) => ({ ...p, name: e.target.value }))
-							}
-						/>
-						<Select
-							value={newFund.category}
-							onValueChange={(v) => setNewFund((p) => ({ ...p, category: v }))}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{FUND_CATEGORIES.map((c) => (
-									<SelectItem key={c} value={c} className="capitalize">
-										{c}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Input
-							type="number"
-							min="0"
-							placeholder="Target amount"
-							value={newFund.target_amount}
-							onChange={(e) =>
-								setNewFund((p) => ({ ...p, target_amount: e.target.value }))
-							}
-						/>
-						<Button type="submit">
+						<div className="min-w-0 space-y-1.5 sm:col-span-2">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Fund / Campaign Name *
+							</Label>
+							<Input
+								placeholder="e.g. Science Lab Upgrade"
+								value={newFund.name}
+								onChange={(e) =>
+									setNewFund((p) => ({ ...p, name: e.target.value }))
+								}
+							/>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Category
+							</Label>
+							<Select
+								value={newFund.category}
+								onValueChange={(v) => setNewFund((p) => ({ ...p, category: v }))}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{FUND_CATEGORIES.map((c) => (
+										<SelectItem key={c} value={c} className="capitalize">
+											{c}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Target Amount (LKR)
+							</Label>
+							<Input
+								type="number"
+								min="0"
+								placeholder="e.g. 500000"
+								value={newFund.target_amount}
+								onChange={(e) =>
+									setNewFund((p) => ({ ...p, target_amount: e.target.value }))
+								}
+							/>
+						</div>
+						<Button type="submit" className="h-9">
 							<Plus className="size-4" /> Create Fund
 						</Button>
 					</form>
@@ -330,76 +345,101 @@ export function SchoolFundingTab({
 				{canCreate && funds.length > 0 && (
 					<form
 						onSubmit={addDonation}
-						className="grid grid-cols-1 gap-2.5 border-b border-border p-4 sm:grid-cols-6"
+						className="grid grid-cols-1 items-end gap-3 border-b border-border p-4 sm:grid-cols-6"
 					>
-						<Select
-							value={newDonation.fund_id}
-							onValueChange={(v) =>
-								setNewDonation((p) => ({ ...p, fund_id: v }))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Fund" />
-							</SelectTrigger>
-							<SelectContent>
-								{funds.map((f) => (
-									<SelectItem key={f.id} value={f.id}>
-										{f.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Input
-							placeholder="Donor / sponsor name *"
-							value={newDonation.donor_name}
-							onChange={(e) =>
-								setNewDonation((p) => ({ ...p, donor_name: e.target.value }))
-							}
-						/>
-						<Select
-							value={newDonation.donor_type}
-							onValueChange={(v) =>
-								setNewDonation((p) => ({ ...p, donor_type: v }))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{DONOR_TYPES.map((dt) => (
-									<SelectItem key={dt} value={dt} className="capitalize">
-										{dt}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Input
-							type="number"
-							min="1"
-							placeholder="Amount *"
-							value={newDonation.amount}
-							onChange={(e) =>
-								setNewDonation((p) => ({ ...p, amount: e.target.value }))
-							}
-						/>
-						<Select
-							value={newDonation.payment_method}
-							onValueChange={(v) =>
-								setNewDonation((p) => ({ ...p, payment_method: v }))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{PAYMENT_METHODS.map((pm) => (
-									<SelectItem key={pm} value={pm} className="capitalize">
-										{pm.replace(/_/g, " ")}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Button type="submit">
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Fund / Campaign *
+							</Label>
+							<Select
+								value={newDonation.fund_id}
+								onValueChange={(v) =>
+									setNewDonation((p) => ({ ...p, fund_id: v }))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue placeholder="Choose fund" />
+								</SelectTrigger>
+								<SelectContent searchable>
+									{funds.map((f) => (
+										<SelectItem key={f.id} value={f.id}>
+											{f.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Donor / Sponsor *
+							</Label>
+							<Input
+								placeholder="Full name or company"
+								value={newDonation.donor_name}
+								onChange={(e) =>
+									setNewDonation((p) => ({ ...p, donor_name: e.target.value }))
+								}
+							/>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Donor Type
+							</Label>
+							<Select
+								value={newDonation.donor_type}
+								onValueChange={(v) =>
+									setNewDonation((p) => ({ ...p, donor_type: v }))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{DONOR_TYPES.map((dt) => (
+										<SelectItem key={dt} value={dt} className="capitalize">
+											{dt}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Amount *
+							</Label>
+							<Input
+								type="number"
+								min="1"
+								placeholder="e.g. 25000"
+								value={newDonation.amount}
+								onChange={(e) =>
+									setNewDonation((p) => ({ ...p, amount: e.target.value }))
+								}
+							/>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Payment Method
+							</Label>
+							<Select
+								value={newDonation.payment_method}
+								onValueChange={(v) =>
+									setNewDonation((p) => ({ ...p, payment_method: v }))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{PAYMENT_METHODS.map((pm) => (
+										<SelectItem key={pm} value={pm} className="capitalize">
+											{pm.replace(/_/g, " ")}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<Button type="submit" className="h-9">
 							<Plus className="size-4" /> Record
 						</Button>
 					</form>

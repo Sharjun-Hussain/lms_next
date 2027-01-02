@@ -13,6 +13,7 @@ import { useSchoolData } from "@/components/school/useSchoolData";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -147,25 +148,40 @@ export default function SchoolClassesPage() {
 
 			{canCreate && grades.length > 0 && (
 				<StudioSection index={2} title="Create Class / Section" icon={Plus} tone="emerald">
-					<form onSubmit={addClass} className="grid grid-cols-1 gap-2.5 sm:grid-cols-6">
-						<Select value={draft.academic_year_id || years.find((y) => y.is_current)?.id || ""} onValueChange={(v) => setDraft((p) => ({ ...p, academic_year_id: v }))}>
-							<SelectTrigger><SelectValue placeholder="Year" /></SelectTrigger>
-							<SelectContent>{years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}</SelectContent>
-						</Select>
-						<Select value={draft.grade_id || grades[0]?.id || ""} onValueChange={(v) => setDraft((p) => ({ ...p, grade_id: v }))}>
-							<SelectTrigger><SelectValue placeholder="Grade" /></SelectTrigger>
-							<SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
-						</Select>
-						<Input placeholder="Section (e.g. A)" value={draft.section} onChange={(e) => setDraft((p) => ({ ...p, section: e.target.value }))} />
-						<Input placeholder="Batch No (opt)" value={draft.batch_number} onChange={(e) => setDraft((p) => ({ ...p, batch_number: e.target.value }))} />
-						<Select value={draft.class_teacher_id || "none"} onValueChange={(v) => setDraft((p) => ({ ...p, class_teacher_id: v === "none" ? "" : v }))}>
-							<SelectTrigger><SelectValue placeholder="Class Teacher" /></SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">No teacher yet</SelectItem>
-								{users.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
-							</SelectContent>
-						</Select>
-						<Button type="submit"><Plus className="size-4" /> Add Class</Button>
+					<form onSubmit={addClass} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-6">
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Academic Year *</Label>
+							<Select value={draft.academic_year_id || years.find((y) => y.is_current)?.id || ""} onValueChange={(v) => setDraft((p) => ({ ...p, academic_year_id: v }))}>
+								<SelectTrigger className="w-full"><SelectValue placeholder="Year" /></SelectTrigger>
+								<SelectContent searchable>{years.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Grade *</Label>
+							<Select value={draft.grade_id || grades[0]?.id || ""} onValueChange={(v) => setDraft((p) => ({ ...p, grade_id: v }))}>
+								<SelectTrigger className="w-full"><SelectValue placeholder="Grade" /></SelectTrigger>
+								<SelectContent searchable>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Section *</Label>
+							<Input placeholder="e.g. A" value={draft.section} onChange={(e) => setDraft((p) => ({ ...p, section: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Batch No (Optional)</Label>
+							<Input placeholder="e.g. 2027-G1" value={draft.batch_number} onChange={(e) => setDraft((p) => ({ ...p, batch_number: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Class Teacher</Label>
+							<Select value={draft.class_teacher_id || "none"} onValueChange={(v) => setDraft((p) => ({ ...p, class_teacher_id: v === "none" ? "" : v }))}>
+								<SelectTrigger className="w-full"><SelectValue placeholder="Choose teacher" /></SelectTrigger>
+								<SelectContent searchable>
+									<SelectItem value="none">No teacher yet</SelectItem>
+									{users.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+								</SelectContent>
+							</Select>
+						</div>
+						<Button type="submit" className="h-9"><Plus className="size-4" /> Add Class</Button>
 					</form>
 				</StudioSection>
 			)}

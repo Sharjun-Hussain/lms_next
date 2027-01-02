@@ -13,6 +13,7 @@ import { useSchoolData } from "@/components/school/useSchoolData";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -117,14 +118,27 @@ export default function SchoolRoomsPage() {
 
 			<StudioSection index={1} title="Room Inventory" icon={Building2} tone="sky">
 				{canCreate && (
-					<form onSubmit={addRoom} className="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-5">
-						<Input placeholder="Code (H-01)" value={newRoom.code} onChange={(e) => setNewRoom((p) => ({ ...p, code: e.target.value }))} />
-						<Input placeholder="Room / Hall name *" className="sm:col-span-2" value={newRoom.name} onChange={(e) => setNewRoom((p) => ({ ...p, name: e.target.value }))} />
-						<Select value={newRoom.room_type} onValueChange={(v) => setNewRoom((p) => ({ ...p, room_type: v }))}>
-							<SelectTrigger><SelectValue /></SelectTrigger>
-							<SelectContent>{ROOM_TYPES.map((rt) => <SelectItem key={rt} value={rt} className="capitalize">{rt}</SelectItem>)}</SelectContent>
-						</Select>
-						<Button type="submit"><Plus className="size-4" /> Add Room</Button>
+					<form onSubmit={addRoom} className="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-6">
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Room Code</Label>
+							<Input placeholder="e.g. H-01" value={newRoom.code} onChange={(e) => setNewRoom((p) => ({ ...p, code: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5 sm:col-span-2">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Room / Hall Name *</Label>
+							<Input placeholder="e.g. Main Auditorium" value={newRoom.name} onChange={(e) => setNewRoom((p) => ({ ...p, name: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Type</Label>
+							<Select value={newRoom.room_type} onValueChange={(v) => setNewRoom((p) => ({ ...p, room_type: v }))}>
+								<SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+								<SelectContent>{ROOM_TYPES.map((rt) => <SelectItem key={rt} value={rt} className="capitalize">{rt}</SelectItem>)}</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Capacity (Seats)</Label>
+							<Input type="number" min="1" value={newRoom.capacity} onChange={(e) => setNewRoom((p) => ({ ...p, capacity: e.target.value }))} />
+						</div>
+						<Button type="submit" className="h-9"><Plus className="size-4" /> Add Room</Button>
 					</form>
 				)}
 				{loading ? (
@@ -146,15 +160,27 @@ export default function SchoolRoomsPage() {
 
 			<StudioSection index={2} title="Hall Bookings (Conflict-Checked)" icon={Clock} tone="amber" noPadding>
 				{canCreate && rooms.length > 0 && (
-					<form onSubmit={addBooking} className="grid grid-cols-1 gap-2.5 border-b border-border p-4 sm:grid-cols-5">
-						<Select value={newBooking.room_id} onValueChange={(v) => setNewBooking((p) => ({ ...p, room_id: v }))}>
-							<SelectTrigger><SelectValue placeholder="Room" /></SelectTrigger>
-							<SelectContent>{rooms.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
-						</Select>
-						<Input placeholder="Purpose *" value={newBooking.title} onChange={(e) => setNewBooking((p) => ({ ...p, title: e.target.value }))} />
-						<Input type="datetime-local" value={newBooking.start_at} onChange={(e) => setNewBooking((p) => ({ ...p, start_at: e.target.value }))} />
-						<Input type="datetime-local" value={newBooking.end_at} onChange={(e) => setNewBooking((p) => ({ ...p, end_at: e.target.value }))} />
-						<Button type="submit"><Plus className="size-4" /> Book</Button>
+					<form onSubmit={addBooking} className="grid grid-cols-1 items-end gap-3 border-b border-border p-4 sm:grid-cols-5">
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Room / Hall *</Label>
+							<Select value={newBooking.room_id} onValueChange={(v) => setNewBooking((p) => ({ ...p, room_id: v }))}>
+								<SelectTrigger className="w-full"><SelectValue placeholder="Choose room" /></SelectTrigger>
+								<SelectContent searchable>{rooms.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Booking Purpose *</Label>
+							<Input placeholder="e.g. Science Club Meeting" value={newBooking.title} onChange={(e) => setNewBooking((p) => ({ ...p, title: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">Start Date &amp; Time *</Label>
+							<Input type="datetime-local" value={newBooking.start_at} onChange={(e) => setNewBooking((p) => ({ ...p, start_at: e.target.value }))} />
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">End Date &amp; Time *</Label>
+							<Input type="datetime-local" value={newBooking.end_at} onChange={(e) => setNewBooking((p) => ({ ...p, end_at: e.target.value }))} />
+						</div>
+						<Button type="submit" className="h-9"><Plus className="size-4" /> Book Room</Button>
 					</form>
 				)}
 				<Table>

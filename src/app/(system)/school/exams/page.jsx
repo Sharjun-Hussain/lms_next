@@ -13,6 +13,7 @@ import { useSchoolData } from "@/components/school/useSchoolData";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -165,146 +166,195 @@ export default function SchoolExamsPage() {
 				>
 					<form
 						onSubmit={addSchedule}
-						className="grid grid-cols-1 gap-3 sm:grid-cols-4"
+						className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4"
 					>
-						<Input
-							placeholder="Exam title *"
-							className="sm:col-span-2"
-							value={draft.title}
-							onChange={(e) =>
-								setDraft((p) => ({ ...p, title: e.target.value }))
-							}
-						/>
-						<Select
-							value={draft.exam_type}
-							onValueChange={(v) => setDraft((p) => ({ ...p, exam_type: v }))}
-						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{EXAM_TYPES.map(([val, lbl]) => (
-									<SelectItem key={val} value={val}>
-										{lbl}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Select
-							value={draft.term_id || "none"}
-							onValueChange={(v) =>
-								setDraft((p) => ({ ...p, term_id: v === "none" ? "" : v }))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Term" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">No term</SelectItem>
-								{terms.map((t) => (
-									<SelectItem key={t.id} value={t.id}>
-										{t.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Select
-							value={draft.grade_id || "none"}
-							onValueChange={(v) =>
-								setDraft((p) => ({ ...p, grade_id: v === "none" ? "" : v }))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Grade" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">All Grades</SelectItem>
-								{grades.map((g) => (
-									<SelectItem key={g.id} value={g.id}>
-										{g.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Select
-							value={draft.subject_id || "none"}
-							onValueChange={(v) =>
-								setDraft((p) => ({ ...p, subject_id: v === "none" ? "" : v }))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Subject" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">General</SelectItem>
-								{subjects.map((s) => (
-									<SelectItem key={s.id} value={s.id}>
-										{s.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Select
-							value={draft.room_id || "none"}
-							onValueChange={(v) =>
-								setDraft((p) => ({ ...p, room_id: v === "none" ? "" : v }))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Exam Hall / Room" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">Unassigned hall</SelectItem>
-								{rooms.map((r) => (
-									<SelectItem key={r.id} value={r.id}>
-										{r.name} ({r.capacity})
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Select
-							value={draft.invigilator_id || "none"}
-							onValueChange={(v) =>
-								setDraft((p) => ({
-									...p,
-									invigilator_id: v === "none" ? "" : v,
-								}))
-							}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Invigilator" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="none">Unassigned</SelectItem>
-								{users.map((u) => (
-									<SelectItem key={u.id} value={u.id}>
-										{u.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<Input
-							type="date"
-							value={draft.exam_date}
-							onChange={(e) =>
-								setDraft((p) => ({ ...p, exam_date: e.target.value }))
-							}
-						/>
-						<Input
-							type="time"
-							value={draft.start_time}
-							onChange={(e) =>
-								setDraft((p) => ({ ...p, start_time: e.target.value }))
-							}
-						/>
-						<Input
-							type="time"
-							value={draft.end_time}
-							onChange={(e) =>
-								setDraft((p) => ({ ...p, end_time: e.target.value }))
-							}
-						/>
-						<Button type="submit">
+						<div className="min-w-0 space-y-1.5 sm:col-span-2">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Exam Title *
+							</Label>
+							<Input
+								placeholder="e.g. Term 1 Mathematics Paper I"
+								value={draft.title}
+								onChange={(e) =>
+									setDraft((p) => ({ ...p, title: e.target.value }))
+								}
+							/>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Exam Type
+							</Label>
+							<Select
+								value={draft.exam_type}
+								onValueChange={(v) => setDraft((p) => ({ ...p, exam_type: v }))}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{EXAM_TYPES.map(([val, lbl]) => (
+										<SelectItem key={val} value={val}>
+											{lbl}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Academic Term
+							</Label>
+							<Select
+								value={draft.term_id || "none"}
+								onValueChange={(v) =>
+									setDraft((p) => ({ ...p, term_id: v === "none" ? "" : v }))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue placeholder="Choose term" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="none">No term</SelectItem>
+									{terms.map((t) => (
+										<SelectItem key={t.id} value={t.id}>
+											{t.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Grade
+							</Label>
+							<Select
+								value={draft.grade_id || "none"}
+								onValueChange={(v) =>
+									setDraft((p) => ({ ...p, grade_id: v === "none" ? "" : v }))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue placeholder="All Grades" />
+								</SelectTrigger>
+								<SelectContent searchable>
+									<SelectItem value="none">All Grades</SelectItem>
+									{grades.map((g) => (
+										<SelectItem key={g.id} value={g.id}>
+											{g.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Subject
+							</Label>
+							<Select
+								value={draft.subject_id || "none"}
+								onValueChange={(v) =>
+									setDraft((p) => ({ ...p, subject_id: v === "none" ? "" : v }))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue placeholder="General" />
+								</SelectTrigger>
+								<SelectContent searchable>
+									<SelectItem value="none">General</SelectItem>
+									{subjects.map((s) => (
+										<SelectItem key={s.id} value={s.id}>
+											{s.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Exam Hall / Room
+							</Label>
+							<Select
+								value={draft.room_id || "none"}
+								onValueChange={(v) =>
+									setDraft((p) => ({ ...p, room_id: v === "none" ? "" : v }))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue placeholder="Choose hall" />
+								</SelectTrigger>
+								<SelectContent searchable>
+									<SelectItem value="none">Unassigned hall</SelectItem>
+									{rooms.map((r) => (
+										<SelectItem key={r.id} value={r.id}>
+											{r.name} ({r.capacity})
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Invigilator Teacher
+							</Label>
+							<Select
+								value={draft.invigilator_id || "none"}
+								onValueChange={(v) =>
+									setDraft((p) => ({
+										...p,
+										invigilator_id: v === "none" ? "" : v,
+									}))
+								}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue placeholder="Choose teacher" />
+								</SelectTrigger>
+								<SelectContent searchable>
+									<SelectItem value="none">Unassigned</SelectItem>
+									{users.map((u) => (
+										<SelectItem key={u.id} value={u.id}>
+											{u.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Exam Date *
+							</Label>
+							<Input
+								type="date"
+								value={draft.exam_date}
+								onChange={(e) =>
+									setDraft((p) => ({ ...p, exam_date: e.target.value }))
+								}
+							/>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Start Time
+							</Label>
+							<Input
+								type="time"
+								value={draft.start_time}
+								onChange={(e) =>
+									setDraft((p) => ({ ...p, start_time: e.target.value }))
+								}
+							/>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								End Time
+							</Label>
+							<Input
+								type="time"
+								value={draft.end_time}
+								onChange={(e) =>
+									setDraft((p) => ({ ...p, end_time: e.target.value }))
+								}
+							/>
+						</div>
+						<Button type="submit" className="h-9">
 							<Plus className="size-4" /> Schedule Exam
 						</Button>
 					</form>

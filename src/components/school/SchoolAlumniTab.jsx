@@ -183,64 +183,84 @@ export function SchoolAlumniTab({
 					icon={ArrowUpRight}
 					tone="emerald"
 				>
-					<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
-						<Select value={action} onValueChange={setAction}>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="promote">Promote to Next Grade</SelectItem>
-								<SelectItem value="graduate">Graduate to Alumni</SelectItem>
-							</SelectContent>
-						</Select>
-						<Select
-							value={fromYearId || "all"}
-							onValueChange={(v) => setFromYearId(v === "all" ? "" : v)}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="From year" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="all">All active years</SelectItem>
-								{years.map((y) => (
-									<SelectItem key={y.id} value={y.id}>
-										{y.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+					<div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-5">
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								Action
+							</Label>
+							<Select value={action} onValueChange={setAction}>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="promote">Promote to Next Grade</SelectItem>
+									<SelectItem value="graduate">Graduate to Alumni</SelectItem>
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="min-w-0 space-y-1.5">
+							<Label className="whitespace-nowrap text-xs text-muted-foreground">
+								From Year (Filter)
+							</Label>
+							<Select
+								value={fromYearId || "all"}
+								onValueChange={(v) => setFromYearId(v === "all" ? "" : v)}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue placeholder="From year" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="all">All active years</SelectItem>
+									{years.map((y) => (
+										<SelectItem key={y.id} value={y.id}>
+											{y.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
 						{action === "promote" && (
 							<>
-								<Select value={toYearId} onValueChange={setToYearId}>
-									<SelectTrigger>
-										<SelectValue placeholder="Target year" />
-									</SelectTrigger>
-									<SelectContent>
-										{years.map((y) => (
-											<SelectItem key={y.id} value={y.id}>
-												{y.name}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-								<Select value={toClassId} onValueChange={setToClassId}>
-									<SelectTrigger>
-										<SelectValue placeholder="Target class" />
-									</SelectTrigger>
-									<SelectContent>
-										{classes.map((c) => (
-											<SelectItem key={c.id} value={c.id}>
-												{c.name}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+								<div className="min-w-0 space-y-1.5">
+									<Label className="whitespace-nowrap text-xs text-muted-foreground">
+										To Academic Year *
+									</Label>
+									<Select value={toYearId} onValueChange={setToYearId}>
+										<SelectTrigger className="w-full">
+											<SelectValue placeholder="Select target year" />
+										</SelectTrigger>
+										<SelectContent>
+											{years.map((y) => (
+												<SelectItem key={y.id} value={y.id}>
+													{y.name}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+								<div className="min-w-0 space-y-1.5">
+									<Label className="whitespace-nowrap text-xs text-muted-foreground">
+										To Class / Section *
+									</Label>
+									<Select value={toClassId} onValueChange={setToClassId}>
+										<SelectTrigger className="w-full">
+											<SelectValue placeholder="Select target class" />
+										</SelectTrigger>
+										<SelectContent searchable>
+											{classes.map((c) => (
+												<SelectItem key={c.id} value={c.id}>
+													{c.name}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
 							</>
 						)}
 						<Button
 							disabled={running || selectedIds.length === 0}
 							onClick={executePromotion}
-							className="bg-emerald-600 text-white hover:bg-emerald-700"
+							className="h-9 bg-emerald-600 text-white hover:bg-emerald-700"
 						>
 							{running && <Loader2 className="size-4 animate-spin" />}
 							{action === "graduate" ? "Graduate" : "Promote"} (
