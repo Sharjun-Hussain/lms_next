@@ -126,18 +126,11 @@ export function CustomSidebar() {
       },
       {
         title: "Academics",
-        url: "/school",
+        url: "/school/classes",
         icon: BookOpen,
         module: "school_classes",
         requiredPermission: "school:view",
         items: [
-          {
-            title: "School Overview",
-            url: "/school",
-            icon: LayoutDashboard,
-            group: "SCHOOL SETUP",
-            requiredPermission: "school:view",
-          },
           {
             title: "Years & Classes",
             url: "/school/classes",
