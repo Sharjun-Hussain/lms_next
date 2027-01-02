@@ -37,6 +37,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SchoolReportsView } from "@/components/school/SchoolReportsView";
+import { useModule } from "@/hooks/use-module";
 import { usePermission } from "@/hooks/use-permission";
 import api from "@/lib/axios";
 
@@ -47,7 +49,8 @@ function csvCell(val) {
 }
 
 export default function ReportsPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const { isSchool } = useModule();
   const { hasPermission } = usePermission();
 
   const canView = hasPermission("reports:view");
@@ -83,13 +86,20 @@ export default function ReportsPage() {
   }, [token, canView, canViewRevenue, auth]);
 
   useEffect(() => {
+    if (isSchool || status === "loading") return;
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, isSchool, status]);
+
+  if (status === "loading") return null;
 
   if (!canView) {
     return (
       <AccessDenied message="You need reports:view permission to access Reports." />
     );
+  }
+
+  if (isSchool) {
+    return <SchoolReportsView />;
   }
 
   const funnelData = (funnel?.by_status || []).map((r) => ({
