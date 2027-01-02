@@ -1,10 +1,11 @@
 "use client";
 
-import { Building2, Loader2, ShieldCheck } from "lucide-react";
+import { Building2, GraduationCap, Loader2, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import studioMotion from "@/components/design/lms-motion.module.css";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,7 @@ const EMPTY_FORM = {
   name: "",
   slug: "",
   code: "",
+  institution_type: "private_institute",
   email: "",
   phone: "",
   website: "",
@@ -75,7 +77,18 @@ export function EnrollInstituteModal({
   const aPassId = useId();
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [moduleDefs, setModuleDefs] = useState([]);
+  const [moduleOverrides, setModuleOverrides] = useState({});
+  const [showModules, setShowModules] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !token) return;
+    api
+      .get("/institutes/modules", { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => setModuleDefs(res.data?.data?.modules || []))
+      .catch(() => null);
+  }, [open, token]);
 
   useEffect(() => {
     if (!open) return;
@@ -85,6 +98,7 @@ export function EnrollInstituteModal({
         name: institute.name || "",
         slug: institute.slug || "",
         code: institute.code || "",
+        institution_type: institute.institution_type === "school" ? "school" : "private_institute",
         email: institute.email || "",
         phone: institute.phone || "",
         website: institute.website || "",
@@ -100,12 +114,31 @@ export function EnrollInstituteModal({
         max_students: institute.max_students ? String(institute.max_students) : "",
         max_users: institute.max_users ? String(institute.max_users) : "",
       });
+      setModuleOverrides(
+        institute.module_overrides && typeof institute.module_overrides === "object"
+          ? { ...institute.module_overrides }
+          : {},
+      );
+      setShowModules(false);
     } else {
       setForm(EMPTY_FORM);
+      setModuleOverrides({});
+      setShowModules(false);
     }
   }, [open, institute]);
 
   const set = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
+
+  const effectiveModuleValue = (mod) => {
+    if (Object.hasOwn(moduleOverrides, mod.key)) {
+      return Boolean(moduleOverrides[mod.key]);
+    }
+    return form.institution_type === "school" ? mod.defaultSchool : mod.defaultPrivate;
+  };
+
+  const toggleModule = (mod, nextVal) => {
+    setModuleOverrides((prev) => ({ ...prev, [mod.key]: Boolean(nextVal) }));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -123,6 +156,7 @@ export function EnrollInstituteModal({
             name: form.name.trim(),
             slug: form.slug.trim() || undefined,
             code: form.code.trim() || null,
+            institution_type: form.institution_type,
             email: form.email.trim() || null,
             phone: form.phone.trim() || null,
             website: form.website.trim() || null,
@@ -135,6 +169,7 @@ export function EnrollInstituteModal({
             subscription_expiry_date: form.subscription_expiry_date || null,
             max_students: form.max_students ? Number(form.max_students) : null,
             max_users: form.max_users ? Number(form.max_users) : null,
+            module_overrides: Object.keys(moduleOverrides).length ? moduleOverrides : null,
           },
           { headers },
         );
@@ -150,6 +185,7 @@ export function EnrollInstituteModal({
             max_students: form.max_students ? Number(form.max_students) : null,
             max_users: form.max_users ? Number(form.max_users) : null,
             subscription_expiry_date: form.subscription_expiry_date || null,
+            module_overrides: Object.keys(moduleOverrides).length ? moduleOverrides : null,
           },
           { headers },
         );
@@ -216,6 +252,105 @@ export function EnrollInstituteModal({
 
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
+            {/* Organization Type Picker: Private Institute vs School */}
+            <div style={{ "--i": 0 }} className={cn(studioMotion.in, "flex flex-col gap-2.5")}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Organization Type *
+                </span>
+                {moduleDefs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowModules((s) => !s)}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6a2ff0] hover:underline dark:text-[#c3a6ff] cursor-pointer"
+                  >
+                    <SlidersHorizontal className="size-3" />
+                    {showModules ? "Hide module toggles" : "Customize modules"}
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {[
+                  {
+                    key: "private_institute",
+                    title: "Private Institute / Academy",
+                    desc: "Courses, batches, CRM admissions, WhatsApp inbox, Moodle LMS, fees & certificates.",
+                    icon: Building2,
+                    activeClass: "border-[#6a2ff0] bg-[#6a2ff0]/8 ring-2 ring-[#6a2ff0]/20",
+                    iconClass: "bg-[#6a2ff0]/15 text-[#6a2ff0] dark:text-[#c3a6ff]",
+                  },
+                  {
+                    key: "school",
+                    title: "School (K–12)",
+                    desc: "Includes core LMS plus Grades/Sections, Timetable, Homework, Report Cards, Circulars & Parent Portal.",
+                    icon: GraduationCap,
+                    activeClass: "border-emerald-500 bg-emerald-500/8 ring-2 ring-emerald-500/20",
+                    iconClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
+                  },
+                ].map((opt) => {
+                  const Icon = opt.icon;
+                  const active = form.institution_type === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => {
+                        set("institution_type", opt.key);
+                        setModuleOverrides({});
+                      }}
+                      className={cn(
+                        "flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-all cursor-pointer",
+                        active
+                          ? opt.activeClass
+                          : "border-border bg-card hover:border-border/80 hover:bg-muted/40",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                          opt.iconClass,
+                        )}
+                      >
+                        <Icon className="size-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13.5px] font-semibold text-foreground">
+                          {opt.title}
+                        </span>
+                        <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">
+                          {opt.desc}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {showModules && moduleDefs.length > 0 && (
+                <div className="grid grid-cols-1 gap-2 rounded-2xl border border-border bg-muted/20 p-3.5 sm:grid-cols-2">
+                  {moduleDefs.map((mod) => (
+                    <div
+                      key={mod.key}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-[12px] font-medium text-foreground">
+                          {mod.label}
+                        </div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          {mod.group === "school" ? "School module" : "Core module"}
+                        </div>
+                      </div>
+                      <Switch
+                        checked={effectiveModuleValue(mod)}
+                        onCheckedChange={(v) => toggleModule(mod, v)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Institute Profile */}
             <div style={{ "--i": 1 }} className={cn(studioMotion.in, "flex flex-col gap-3")}>
               <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

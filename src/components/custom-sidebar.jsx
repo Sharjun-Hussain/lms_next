@@ -7,8 +7,11 @@ import {
   Building2,
   CalendarDays,
   ExternalLink,
+  FileCheck2,
   FileText,
+  FolderOpen,
   GraduationCap,
+  HeartHandshake,
   History,
   Inbox,
   KanbanSquare,
@@ -23,8 +26,10 @@ import {
   Shield,
   Smartphone,
   Store,
+  UserCheck,
   UserCog,
   UserPlus,
+  Users,
   X,
   Zap,
 } from "lucide-react";
@@ -48,6 +53,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { BRAND } from "@/config/brand";
+import { useModule } from "@/hooks/use-module";
 import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { usePageListStore } from "@/store/usePageListStore";
@@ -70,6 +76,7 @@ export function CustomSidebar() {
   const router = useRouter();
   const { data: session } = useSession();
   const { hasPermission, hasAnyPermission, isSuperAdmin } = usePermission();
+  const { isModuleEnabled, isSchool } = useModule();
 
   const [activeCategory, setActiveCategory] = useState(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -119,21 +126,167 @@ export function CustomSidebar() {
         requiredPermission: null,
       },
       {
+        title: "Academics",
+        url: "/school",
+        icon: BookOpen,
+        module: "school_classes",
+        requiredPermission: "school:view",
+        items: [
+          {
+            title: "School Overview",
+            url: "/school",
+            icon: LayoutDashboard,
+            group: "SCHOOL SETUP",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Years & Classes",
+            url: "/school/classes",
+            icon: CalendarDays,
+            group: "SCHOOL SETUP",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Subjects",
+            url: "/school/subjects",
+            icon: BookOpen,
+            group: "SCHOOL SETUP",
+            requiredPermission: "school:view",
+          },
+        ],
+      },
+      {
+        title: "Students",
+        url: "/school/enrollments",
+        icon: GraduationCap,
+        module: "school_classes",
+        requiredPermission: "school:view",
+        items: [
+          {
+            title: "Enrollments",
+            url: "/school/enrollments",
+            icon: Users,
+            group: "STUDENTS",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Student Directory",
+            url: "/students",
+            icon: GraduationCap,
+            group: "STUDENTS",
+            requiredPermission: "students:view",
+          },
+          {
+            title: "Alumni & Promotion",
+            url: "/school/alumni",
+            icon: Award,
+            group: "PROGRESSION",
+            requiredPermission: "school:view",
+          },
+        ],
+      },
+      {
+        title: "Teachers",
+        url: "/school/teachers",
+        icon: UserCheck,
+        module: "school_classes",
+        requiredPermission: "school:view",
+      },
+      {
+        title: "Exams",
+        url: "/school/exams",
+        icon: Award,
+        module: "school_classes",
+        requiredPermission: "school:view",
+        items: [
+          {
+            title: "Exam Schedules",
+            url: "/school/exams",
+            icon: CalendarDays,
+            group: "ASSESSMENTS",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Marks & Reports",
+            url: "/school/marks",
+            icon: Award,
+            group: "ASSESSMENTS",
+            requiredPermission: "school:view",
+          },
+        ],
+      },
+      {
+        title: "Documents",
+        url: "/school/documents",
+        icon: FolderOpen,
+        module: "school_classes",
+        requiredPermission: "school:view",
+        items: [
+          {
+            title: "Document Center",
+            url: "/school/documents",
+            icon: FolderOpen,
+            group: "RECORDS",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Doc Requests",
+            url: "/school/requests",
+            icon: FileCheck2,
+            group: "RECORDS",
+            requiredPermission: "school:view",
+          },
+        ],
+      },
+      {
+        title: "School",
+        url: "/school/rooms",
+        icon: Building2,
+        module: "school_classes",
+        requiredPermission: "school:view",
+        items: [
+          {
+            title: "Rooms & Halls",
+            url: "/school/rooms",
+            icon: Building2,
+            group: "FACILITIES & LIFE",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Events & Calendar",
+            url: "/school/events",
+            icon: CalendarDays,
+            group: "FACILITIES & LIFE",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Funding & Donations",
+            url: "/school/funding",
+            icon: HeartHandshake,
+            group: "FINANCE & SPONSORS",
+            requiredPermission: "school:view",
+          },
+        ],
+      },
+      {
         title: "Leads",
         url: "/leads",
         icon: UserPlus,
+        module: "crm",
         requiredPermission: "leads:view",
       },
       {
         title: "Pipeline",
         url: "/pipeline",
         icon: KanbanSquare,
+        module: "crm",
         requiredPermission: "leads:view",
       },
       {
         title: "Inbox",
         url: "/communications/overview",
         icon: MessageSquare,
+        module: "communications",
         requiredPermission: [
           "communications:view",
           "communications:overview",
@@ -232,36 +385,42 @@ export function CustomSidebar() {
         title: "Automations",
         url: "/automations",
         icon: Zap,
+        module: "automations",
         requiredPermission: "automations:view",
       },
       {
         title: "Students",
         url: "/students",
         icon: GraduationCap,
+        hideForSchool: true,
         requiredPermission: "students:view",
       },
       {
         title: "Academics",
         url: "/academics",
         icon: BookOpen,
+        module: "academics",
         requiredPermission: ["programs:view", "courses:view", "batches:view"],
       },
       {
         title: "Fees",
         url: "/fees",
         icon: Receipt,
+        module: "fees",
         requiredPermission: "fees:view",
       },
       {
         title: "Exams",
         url: "/exams",
         icon: CalendarDays,
+        module: "exams",
         requiredPermission: "exams:view",
       },
       {
         title: "Certificates",
         url: "/certificates",
         icon: Award,
+        module: "certificates",
         requiredPermission: "certificates:view",
       },
       {
@@ -320,8 +479,11 @@ export function CustomSidebar() {
   const filterItems = (items) =>
     items
       .map((item) => {
+        if (item.hideForSchool && isSchool) return null;
+        if (item.module && !isModuleEnabled(item.module)) return null;
         if (item.items) {
           const filteredSubItems = item.items.filter((subItem) => {
+            if (subItem.module && !isModuleEnabled(subItem.module)) return false;
             if (!subItem.requiredPermission) return true;
             if (Array.isArray(subItem.requiredPermission)) {
               return hasAnyPermission(subItem.requiredPermission);

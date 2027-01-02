@@ -131,6 +131,8 @@ export const authOptions = {
       name: "Credentials",
       credentials: {
         email: { label: "Email", type: "email" },
+        index_number: { label: "Index Number", type: "text" },
+        institute_code: { label: "School Code", type: "text" },
         password: { label: "Password", type: "password" },
       },
 
@@ -143,13 +145,21 @@ export const authOptions = {
           // a real device label instead of "Browser · Unknown device".
           const client = await readClientContext(req?.headers);
 
+          const payload = credentials?.index_number
+            ? {
+                index_number: credentials.index_number,
+                institute_code: credentials.institute_code || undefined,
+                password: credentials.password,
+              }
+            : {
+                email: credentials.email,
+                password: credentials.password,
+              };
+
           const res = await fetch(apiUrl, {
             method: "POST",
             headers: backendHeaders(client),
-            body: JSON.stringify({
-              email: credentials.email,
-              password: credentials.password,
-            }),
+            body: JSON.stringify(payload),
           });
 
           if (!res.ok) {

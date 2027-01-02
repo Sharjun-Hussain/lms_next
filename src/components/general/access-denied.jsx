@@ -7,13 +7,16 @@ import { cn } from "@/lib/utils";
 
 export const AccessDenied = ({
   errorMessage,
+  message,
   onRetry,
   isAccessDenied: externalIsAccessDenied,
 }) => {
+  const resolvedMessage = errorMessage || message;
   const isAccessDenied =
     externalIsAccessDenied ||
-    errorMessage?.includes("Access Denied") ||
-    errorMessage?.includes("authorize");
+    resolvedMessage?.includes("Access Denied") ||
+    resolvedMessage?.includes("permission") ||
+    resolvedMessage?.includes("authorize");
 
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center p-6 text-center bg-background/95 backdrop-blur-sm z-50 animate-in fade-in duration-300">
@@ -55,10 +58,10 @@ export const AccessDenied = ({
       </h3>
 
       <p className="text-muted-foreground max-w-[400px] mb-8 leading-relaxed">
-        {isAccessDenied
-          ? "You do not have the required authority to perform this action. Please contact your system administrator if you believe this is an error."
-          : errorMessage ||
-            "An unexpected error occurred while loading the data."}
+        {resolvedMessage ||
+          (isAccessDenied
+            ? "You do not have the required authority to perform this action. Please contact your system administrator if you believe this is an error."
+            : "An unexpected error occurred while loading the data.")}
       </p>
 
       <div className="flex items-center gap-3">

@@ -27,10 +27,31 @@ import { Form } from "@/components/ui/form";
 import { SIGN_IN_ERRORS } from "@/lib/signInErrors";
 
 // --- Form Validation Schema ---
-const formSchema = z.object({
-  email: z.string().email("Invalid email address").trim(),
-  password: z.string().min(1, "Password is required"),
-});
+const formSchema = z
+  .object({
+    mode: z.enum(["email", "index"]).default("email"),
+    email: z.string().trim().optional(),
+    index_number: z.string().trim().optional(),
+    institute_code: z.string().trim().optional(),
+    password: z.string().min(1, "Password is required"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.mode === "index") {
+      if (!data.index_number) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["index_number"],
+          message: "Index number is required",
+        });
+      }
+    } else if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["email"],
+        message: "Invalid email address",
+      });
+    }
+  });
 
 // What the campus scene beside the form says at each step.
 const HEADLINES = {
@@ -74,12 +95,20 @@ function LoginForm() {
 
   const form = useForm({
     resolver: zodResolver(formSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: {
+      mode: "email",
+      email: "",
+      index_number: "",
+      institute_code: "",
+      password: "",
+    },
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
 
+  const modeValue = form.watch("mode");
   const emailValue = form.watch("email");
+  const indexValue = form.watch("index_number");
   const passwordValue = form.watch("password");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the step is the trigger; focus must reset whenever it changes
@@ -116,7 +145,9 @@ function LoginForm() {
   );
 
   const handleEmailContinue = useCallback(async () => {
-    const isValid = await form.trigger("email");
+    const fields =
+      form.getValues("mode") === "index" ? ["index_number"] : ["email"];
+    const isValid = await form.trigger(fields);
     if (!isValid) return;
     goToStep(2);
   }, [form, goToStep]);
@@ -135,11 +166,21 @@ function LoginForm() {
       });
 
       try {
-        const result = await signIn("credentials", {
-          email: values.email,
-          password: values.password,
-          redirect: false,
-        });
+        const result = await signIn(
+          "credentials",
+          values.mode === "index"
+            ? {
+                index_number: values.index_number,
+                institute_code: values.institute_code || "",
+                password: values.password,
+                redirect: false,
+              }
+            : {
+                email: values.email,
+                password: values.password,
+                redirect: false,
+              },
+        );
 
         if (result?.error) {
           updateState({
@@ -238,18 +279,80 @@ function LoginForm() {
             <div className={stepClass}>
               <h1>Log in</h1>
               <p className="au-lead">
-                Use your institute email to access admissions, academics, fees,
-                and certificates.
+                {modeValue === "index"
+                  ? "School students: enter your Index Number and optional School Code."
+                  : "Use your email to access staff, parent, or student portal."}
               </p>
-              <AuthField
-                control={form.control}
-                name="email"
-                label="Email"
-                type="email"
-                placeholder="you@institute.lk"
-                autoComplete="username"
-                data-autofocus
-              />
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 6,
+                  padding: 4,
+                  borderRadius: 12,
+                  background: "rgba(106,47,240,0.08)",
+                  marginBottom: 14,
+                }}
+              >
+                {[
+                  { key: "email", label: "Email Login" },
+                  { key: "index", label: "Student Index No" },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      form.setValue("mode", opt.key);
+                      form.clearErrors();
+                      updateState({ serverError: null });
+                    }}
+                    style={{
+                      padding: "7px 10px",
+                      borderRadius: 9,
+                      border: "none",
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      background: modeValue === opt.key ? "#6a2ff0" : "transparent",
+                      color: modeValue === opt.key ? "#fff" : "inherit",
+                      transition: "all 180ms ease",
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {modeValue === "index" ? (
+                <>
+                  <AuthField
+                    control={form.control}
+                    name="institute_code"
+                    label="School Code / Slug (optional)"
+                    type="text"
+                    placeholder="e.g. HCC or royal-school"
+                    autoComplete="organization"
+                  />
+                  <AuthField
+                    control={form.control}
+                    name="index_number"
+                    label="Student Index Number"
+                    type="text"
+                    placeholder="e.g. 10425"
+                    autoComplete="username"
+                    data-autofocus
+                  />
+                </>
+              ) : (
+                <AuthField
+                  control={form.control}
+                  name="email"
+                  label="Email"
+                  type="email"
+                  placeholder="you@institute.lk"
+                  autoComplete="username"
+                  data-autofocus
+                />
+              )}
               {alert}
               <div className="au-nav">
                 <AuthButton type="button" onClick={handleEmailContinue}>
@@ -271,7 +374,9 @@ function LoginForm() {
               <p className="au-lead">
                 Confirm your password to open your dashboard.
               </p>
-              <AccountChip email={emailValue} />
+              <AccountChip
+                email={modeValue === "index" ? `Index: ${indexValue}` : emailValue}
+              />
               {/* Tells password managers which account this password is for. */}
               <input
                 type="email"

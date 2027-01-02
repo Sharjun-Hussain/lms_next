@@ -58,6 +58,7 @@ export default function InstitutesDirectoryPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [modal, setModal] = useState({ open: false, institute: null });
   const [busyId, setBusyId] = useState(null);
 
@@ -73,6 +74,7 @@ export default function InstitutesDirectoryPage() {
       const params = new URLSearchParams({ page: "1", size: "50" });
       if (search.trim()) params.set("search", search.trim());
       if (statusFilter !== "all") params.set("status", statusFilter);
+      if (typeFilter !== "all") params.set("type", typeFilter);
       const res = await api.get(`/institutes?${params.toString()}`, auth());
       setRows(res.data?.data?.data || []);
     } catch (err) {
@@ -80,7 +82,7 @@ export default function InstitutesDirectoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, isSuperAdmin, search, statusFilter, auth]);
+  }, [token, isSuperAdmin, search, statusFilter, typeFilter, auth]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -218,6 +220,16 @@ export default function InstitutesDirectoryPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger className="h-9 w-44">
+              <SelectValue placeholder="All types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All types</SelectItem>
+              <SelectItem value="private_institute">Private Institutes</SelectItem>
+              <SelectItem value="school">Schools (K–12)</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="h-9 w-40">
               <SelectValue placeholder="All statuses" />
@@ -265,6 +277,12 @@ export default function InstitutesDirectoryPage() {
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2 font-medium">
                           <span>{inst.name}</span>
+                          <Badge
+                            variant={inst.institution_type === "school" ? "success" : "slate"}
+                            className="text-[10px]"
+                          >
+                            {inst.institution_type === "school" ? "School" : "Institute"}
+                          </Badge>
                           {inst.is_master && (
                             <Badge variant="violet" className="text-[10px]">
                               Master

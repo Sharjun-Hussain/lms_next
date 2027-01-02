@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
+import { SchoolDashboard } from "@/components/school/SchoolDashboard";
 import {
   StudioHeroBanner,
   StudioIconTile,
@@ -27,11 +28,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BRAND } from "@/config/brand";
+import { useModule } from "@/hooks/use-module";
 import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
 
 export default function DashboardPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const { isSchool } = useModule();
   const firstName = session?.user?.name?.split(" ")[0] || "there";
   const roleLabel = session?.user?.roles?.[0] || "Staff";
   const token = session?.accessToken || "";
@@ -39,7 +42,7 @@ export default function DashboardPage() {
   const [data, setData] = useState(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || isSchool) return;
     let active = true;
     api
       .get("/dashboard", { headers: { Authorization: `Bearer ${token}` } })
@@ -52,7 +55,10 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, isSchool]);
+
+  if (status === "loading") return null;
+  if (isSchool) return <SchoolDashboard />;
 
   const k = data?.kpis || {};
   // The API leaves out sections this person may not see. Until it answers, show all.
