@@ -27,6 +27,10 @@ export const BRAND = Object.freeze({
   companyName: pick(process.env.NEXT_PUBLIC_COMPANY_NAME, ""),
   companyLegalName: pick(process.env.NEXT_PUBLIC_COMPANY_LEGAL_NAME, ""),
 
+  // Who makes the product, credited in the auth footer
+  makerName: pick(process.env.NEXT_PUBLIC_MAKER_NAME, "Inzeedo"),
+  makerUrl: pick(process.env.NEXT_PUBLIC_MAKER_URL, "https://inzeedo.lk"),
+
   // Domain / contact
   domain: pick(process.env.NEXT_PUBLIC_BRAND_DOMAIN, ""),
   appUrl: pick(process.env.NEXT_PUBLIC_APP_URL, "http://localhost:3000"),

@@ -1,7 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LockKeyhole } from "lucide-react";
+import {
+  GraduationCap,
+  LifeBuoy,
+  LockKeyhole,
+  Mail,
+  School,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -53,11 +60,16 @@ const formSchema = z
     }
   });
 
-// What the campus scene beside the form says at each step.
+// What the library beside the form says at each step.
 const HEADLINES = {
-  1: "Welcome to campus.",
-  2: "Almost inside.",
+  1: "Pick up where you left off.",
+  2: "Your place is saved.",
 };
+
+const SIGN_IN_MODES = [
+  { key: "email", label: "Staff & parents", icon: Users },
+  { key: "index", label: "Student", icon: GraduationCap },
+];
 
 // --- SUB-COMPONENTS ---
 
@@ -79,6 +91,10 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
+  // True once the person has switched modes, so the first view does not move.
+  const [modeMoved, setModeMoved] = useState(false);
+  // Only asked when two schools share the same index number.
+  const [needsSchool, setNeedsSchool] = useState(false);
 
   const [loginState, setLoginState] = useState({
     isLoading: false,
@@ -139,9 +155,12 @@ function LoginForm() {
     (targetStep) => {
       setDirection(targetStep > step ? 1 : -1);
       setStep(targetStep);
+      setModeMoved(false);
+      setNeedsSchool(false);
+      form.setValue("institute_code", "");
       updateState({ serverError: null });
     },
-    [step, updateState],
+    [step, form, updateState],
   );
 
   const handleEmailContinue = useCallback(async () => {
@@ -183,12 +202,15 @@ function LoginForm() {
         );
 
         if (result?.error) {
+          if (result.error === "SCHOOL_CODE_REQUIRED") setNeedsSchool(true);
           updateState({
             isLoading: false,
             statusMessage: "Signing in...",
             serverError:
               result.error === "CredentialsSignin"
-                ? "Incorrect email or password. Please try again."
+                ? values.mode === "index"
+                  ? "Incorrect index number or password. Please try again."
+                  : "Incorrect email or password. Please try again."
                 : SIGN_IN_ERRORS[result.error] ||
                   "Couldn't sign in. Please try again.",
           });
@@ -236,6 +258,9 @@ function LoginForm() {
 
   const { isLoading, statusMessage, serverError, isRedirecting } = loginState;
   const stepClass = `au-step${direction === 1 ? "" : " is-back"}`;
+  const modeClass = modeMoved
+    ? `au-mode-in${modeValue === "index" ? "" : " is-back"}`
+    : undefined;
   const alert = serverError && (
     <AuthAlert title="Couldn't sign in">{serverError}</AuthAlert>
   );
@@ -246,7 +271,7 @@ function LoginForm() {
         progress: (step - 1) / 2,
         open: isRedirecting,
         lights: step === 2 ? Math.round(passwordValue.length * 1.5) : 0,
-        headline: isRedirecting ? "Campus is open." : HEADLINES[step],
+        headline: isRedirecting ? "Welcome back to class." : HEADLINES[step],
       }}
     >
       {/* Steps of the sign-in flow. */}
@@ -277,86 +302,61 @@ function LoginForm() {
         >
           {step === 1 && (
             <div className={stepClass}>
-              <h1>Log in</h1>
+              <h1>Log in to your institute</h1>
               <p className="au-lead">
                 {modeValue === "index"
-                  ? "School students: enter your Index Number and optional School Code."
-                  : "Use your email to access staff, parent, or student portal."}
+                  ? "Use your school index number."
+                  : "Students with an email can log in here too."}
               </p>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: 6,
-                  padding: 4,
-                  borderRadius: 12,
-                  background: "rgba(106,47,240,0.08)",
-                  marginBottom: 14,
-                }}
-              >
-                {[
-                  { key: "email", label: "Email Login" },
-                  { key: "index", label: "Student Index No" },
-                ].map((opt) => (
+              <fieldset className="au-modes" data-mode={modeValue}>
+                <legend className="sr-only">Who is logging in</legend>
+                {SIGN_IN_MODES.map(({ key, label, icon: Icon }) => (
                   <button
-                    key={opt.key}
+                    key={key}
                     type="button"
+                    aria-pressed={modeValue === key}
                     onClick={() => {
-                      form.setValue("mode", opt.key);
+                      if (key === modeValue) return;
+                      setModeMoved(true);
+                      form.setValue("mode", key);
                       form.clearErrors();
                       updateState({ serverError: null });
                     }}
-                    style={{
-                      padding: "7px 10px",
-                      borderRadius: 9,
-                      border: "none",
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      background: modeValue === opt.key ? "#6a2ff0" : "transparent",
-                      color: modeValue === opt.key ? "#fff" : "inherit",
-                      transition: "all 180ms ease",
-                    }}
                   >
-                    {opt.label}
+                    <Icon aria-hidden="true" />
+                    {label}
                   </button>
                 ))}
-              </div>
-              {modeValue === "index" ? (
-                <>
-                  <AuthField
-                    control={form.control}
-                    name="institute_code"
-                    label="School Code / Slug (optional)"
-                    type="text"
-                    placeholder="e.g. HCC or royal-school"
-                    autoComplete="organization"
-                  />
+              </fieldset>
+              <div key={modeValue} className={modeClass}>
+                {modeValue === "index" ? (
                   <AuthField
                     control={form.control}
                     name="index_number"
-                    label="Student Index Number"
+                    label="Student index number"
+                    icon={GraduationCap}
                     type="text"
                     placeholder="e.g. 10425"
                     autoComplete="username"
                     data-autofocus
                   />
-                </>
-              ) : (
-                <AuthField
-                  control={form.control}
-                  name="email"
-                  label="Email"
-                  type="email"
-                  placeholder="you@institute.lk"
-                  autoComplete="username"
-                  data-autofocus
-                />
-              )}
+                ) : (
+                  <AuthField
+                    control={form.control}
+                    name="email"
+                    label="Email"
+                    icon={Mail}
+                    type="email"
+                    placeholder="you@institute.lk"
+                    autoComplete="username"
+                    data-autofocus
+                  />
+                )}
+              </div>
               {alert}
               <div className="au-nav">
                 <AuthButton type="button" onClick={handleEmailContinue}>
-                  Next
+                  Continue
                 </AuthButton>
               </div>
               <p className="au-swap">
@@ -370,12 +370,11 @@ function LoginForm() {
 
           {step === 2 && (
             <div className={stepClass}>
-              <h1>Your password</h1>
-              <p className="au-lead">
-                Confirm your password to open your dashboard.
-              </p>
+              <h1>Enter your password</h1>
               <AccountChip
-                email={modeValue === "index" ? `Index: ${indexValue}` : emailValue}
+                email={
+                  modeValue === "index" ? `Index: ${indexValue}` : emailValue
+                }
               />
               {/* Tells password managers which account this password is for. */}
               <input
@@ -391,6 +390,7 @@ function LoginForm() {
                 control={form.control}
                 name="password"
                 label="Password"
+                icon={LockKeyhole}
                 type="password"
                 autoComplete="current-password"
                 data-autofocus
@@ -400,6 +400,19 @@ function LoginForm() {
                   </Link>
                 }
               />
+              {needsSchool && (
+                <div className="au-mode-in">
+                  <AuthField
+                    control={form.control}
+                    name="institute_code"
+                    label="School code"
+                    icon={School}
+                    type="text"
+                    placeholder="e.g. HCC"
+                    autoComplete="organization"
+                  />
+                </div>
+              )}
               {alert}
               <div className="au-nav">
                 <button
@@ -420,9 +433,8 @@ function LoginForm() {
 
       {!isRedirecting && (
         <p className="au-trust">
-          <LockKeyhole aria-hidden="true" />
-          Secure institute access with role-based permissions and encrypted
-          sessions.
+          <LifeBuoy aria-hidden="true" />
+          Can&apos;t log in? Ask your institute admin.
         </p>
       )}
     </AuthLayout>
@@ -430,7 +442,7 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-  // The fallback is the same campus scene, so nothing flashes while the form loads.
+  // The fallback is the same library scene, so nothing flashes while the form loads.
   return (
     <Suspense fallback={<AuthLayout scene={{ headline: HEADLINES[1] }} />}>
       <LoginForm />

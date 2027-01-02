@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Mail } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -60,7 +61,7 @@ export default function ForgotPasswordPage() {
       scene={{
         progress: isSuccess ? 0.66 : 0.33,
         lights: isSuccess ? 12 : 0,
-        headline: isSuccess ? "Check your inbox." : "Locked out?",
+        headline: isSuccess ? "Check your inbox." : "Let's find your place.",
       }}
     >
       {isSuccess ? (
@@ -89,14 +90,13 @@ export default function ForgotPasswordPage() {
               link to reset your password.
             </p>
             {error && (
-              <AuthAlert title="Couldn't send reset link">
-                {error}
-              </AuthAlert>
+              <AuthAlert title="Couldn't send reset link">{error}</AuthAlert>
             )}
             <AuthField
               control={form.control}
               name="email"
               label="Email"
+              icon={Mail}
               type="email"
               placeholder="you@institute.lk"
               autoComplete="email"

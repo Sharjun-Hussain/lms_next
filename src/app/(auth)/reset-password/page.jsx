@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -124,7 +125,7 @@ function ResetPasswordContent() {
         progress: 0.66,
         open: isSuccess,
         lights: Math.round(typed * 1.5),
-        headline: isSuccess ? "You're all set." : "Set a new password.",
+        headline: isSuccess ? "You're all set." : "A fresh start.",
       }}
     >
       {isSuccess ? (
@@ -155,6 +156,7 @@ function ResetPasswordContent() {
               control={form.control}
               name="password"
               label="New password"
+              icon={LockKeyhole}
               type="password"
               placeholder="At least 8 characters"
               autoComplete="new-password"
@@ -163,6 +165,7 @@ function ResetPasswordContent() {
               control={form.control}
               name="confirmPassword"
               label="Type it again"
+              icon={LockKeyhole}
               type="password"
               autoComplete="new-password"
             />

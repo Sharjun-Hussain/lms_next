@@ -66,13 +66,14 @@ export function PasswordEye({ shown, onToggle }) {
   );
 }
 
-/** A labelled react-hook-form field in the website's style. */
+/** A labelled react-hook-form field. `icon` is a lucide icon component. */
 export function AuthField({
   control,
   name,
   label,
   type = "text",
   aside,
+  icon: Icon,
   ...input
 }) {
   const [shown, setShown] = useState(false);
@@ -87,7 +88,8 @@ export function AuthField({
             <FormLabel>{label}</FormLabel>
             {aside}
           </div>
-          <div className="au-input">
+          <div className={`au-input${Icon ? " has-icon" : ""}`}>
+            {Icon && <Icon className="au-icon" aria-hidden="true" />}
             <FormControl>
               <Input
                 type={secret && shown ? "text" : type}
@@ -109,7 +111,7 @@ export function AuthField({
   );
 }
 
-/** The yellow button. While busy it shows what is happening. */
+/** The main button. While busy it shows what is happening. */
 export function AuthButton({
   busy = false,
   busyLabel = "Please wait...",
