@@ -37,6 +37,7 @@ import { FeeRemindersSettingsCard } from "@/components/settings/FeeRemindersSett
 import { GeneralSettingsCard } from "@/components/settings/GeneralSettingsCard";
 import { MoodleIntegrationCard } from "@/components/settings/MoodleIntegrationCard";
 import { PipelineSettingsPanel } from "@/components/settings/PipelineSettingsPanel";
+import { SchoolPrintSettingsCard } from "@/components/settings/SchoolPrintSettingsCard";
 import { SecuritySettingsCard } from "@/components/settings/SecuritySettingsCard";
 import { Button } from "@/components/ui/button";
 import { usePermission } from "@/hooks/use-permission";
@@ -70,6 +71,7 @@ const NAV_GROUPS = [
     heading: "Institute",
     items: [
       { key: "general", label: "General Settings", icon: Building2, tone: "violet", perm: "settings:view" },
+      { key: "letterhead", label: "Letterhead & Print", icon: Settings, tone: "emerald", perm: "settings:view" },
       { key: "fees", label: "Fee Reminders & Receipts", icon: Wallet, tone: "emerald", perm: "settings:view" },
     ],
   },
@@ -493,6 +495,7 @@ export default function SettingsPage() {
           )}
 
           {tab === "general" && <GeneralSettingsCard token={token} />}
+          {tab === "letterhead" && <SchoolPrintSettingsCard token={token} />}
           {tab === "fees" && <FeeRemindersSettingsCard token={token} />}
           {tab === "moodle" && <MoodleIntegrationCard />}
           {tab === "channels" && <ChannelConnectionsPanel token={token} />}

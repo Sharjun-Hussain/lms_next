@@ -145,6 +145,13 @@ export function CustomSidebar() {
             group: "SCHOOL SETUP",
             requiredPermission: "school:view",
           },
+          {
+            title: "Timetable",
+            url: "/school/timetable",
+            icon: CalendarDays,
+            group: "SCHOOL SETUP",
+            requiredPermission: "school:view",
+          },
         ],
       },
       {
@@ -256,6 +263,13 @@ export function CustomSidebar() {
             url: "/school/funding",
             icon: HeartHandshake,
             group: "FINANCE & SPONSORS",
+            requiredPermission: "school:view",
+          },
+          {
+            title: "Heritage & Anthem",
+            url: "/school/heritage",
+            icon: Award,
+            group: "IDENTITY & PRIDE",
             requiredPermission: "school:view",
           },
         ],

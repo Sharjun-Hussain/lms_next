@@ -9,6 +9,7 @@ import {
 	Building2,
 	CalendarDays,
 	CheckCircle2,
+	Crown,
 	FileCheck2,
 	FileWarning,
 	FolderOpen,
@@ -17,6 +18,7 @@ import {
 	Loader2,
 	Plus,
 	Sparkles,
+	Trophy,
 	UserCheck,
 	UserPlus,
 	Users,
@@ -30,6 +32,7 @@ import {
 	StudioKpiCard,
 	StudioSection,
 } from "@/components/design/StudioPrimitives";
+import { SchoolAnthemPlayer } from "@/components/school/SchoolAnthemPlayer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/axios";
@@ -47,6 +50,8 @@ const QUICK_ACCESS = [
 	{ title: "Events", desc: "School calendar", href: "/school/events", icon: CalendarDays, tone: "emerald" },
 	{ title: "Alumni", desc: "Promotion & past pupils", href: "/school/alumni", icon: GraduationCap, tone: "violet" },
 	{ title: "Funding", desc: "Donations & receipts", href: "/school/funding", icon: HeartHandshake, tone: "rose" },
+	{ title: "Heritage", desc: "Principals & anthem", href: "/school/heritage", icon: Crown, tone: "amber" },
+	{ title: "Timetable", desc: "Auto-arrange periods", href: "/school/timetable", icon: CalendarDays, tone: "emerald" },
 	{ title: "Subjects", desc: "Curriculum mapping", href: "/school/subjects", icon: BookOpen, tone: "sky" },
 ];
 
@@ -69,6 +74,7 @@ export function SchoolDashboard() {
 	const roleLabel = session?.user?.roles?.[0] || "Staff";
 
 	const [overview, setOverview] = useState(null);
+	const [heritage, setHeritage] = useState(null);
 	const [notifications, setNotifications] = useState([]);
 	const [unreadCount, setUnreadCount] = useState(0);
 	const [loading, setLoading] = useState(true);
@@ -81,12 +87,14 @@ export function SchoolDashboard() {
 		const headers = { Authorization: `Bearer ${token}` };
 		setLoading(true);
 		try {
-			const [ovRes, nRes, uRes] = await Promise.all([
+			const [ovRes, hRes, nRes, uRes] = await Promise.all([
 				api.get("/school/overview", { headers }).catch(() => null),
+				api.get("/school/heritage", { headers }).catch(() => null),
 				api.get("/notifications?limit=6", { headers }).catch(() => null),
 				api.get("/notifications/unread-count", { headers }).catch(() => null),
 			]);
 			setOverview(ovRes?.data?.data || null);
+			setHeritage(hRes?.data?.data || null);
 			const nList =
 				nRes?.data?.data?.notifications ||
 				nRes?.data?.data?.data ||
@@ -198,6 +206,16 @@ export function SchoolDashboard() {
 					</div>
 				}
 			/>
+
+			{/* School Anthem Player (when uploaded) */}
+			{heritage?.profile?.anthem_audio_url && (
+				<SchoolAnthemPlayer
+					compact
+					title={heritage.profile.anthem_title || "School Anthem"}
+					audioUrl={heritage.profile.anthem_audio_url}
+					lyrics={heritage.profile.anthem_lyrics}
+				/>
+			)}
 
 			{/* Urgent Attention Strip */}
 			{!loading && (
@@ -503,6 +521,88 @@ export function SchoolDashboard() {
 					</StudioSection>
 				</div>
 			)}
+
+			{/* Principal Hierarchy, History & Featured Achievements Showcase */}
+			<StudioSection
+				index={6}
+				title="Leadership, History & Achievements"
+				description={
+					heritage?.profile?.motto
+						? `Motto: "${heritage.profile.motto}"${heritage.profile.founded_year ? ` · Est. ${heritage.profile.founded_year}` : ""}`
+						: "Principal hierarchy, school milestones, featured achievements, and School Anthem."
+				}
+				icon={Crown}
+				tone="amber"
+				actions={
+					<Button size="sm" variant="outline" asChild>
+						<Link href="/school/heritage">Manage Heritage</Link>
+					</Button>
+				}
+			>
+				{!heritage ||
+				((heritage.leadership || []).length === 0 &&
+					(heritage.achievements || []).length === 0 &&
+					(heritage.history || []).length === 0) ? (
+					<div className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-muted-foreground">
+						<span>
+							Add your Principal hierarchy, school history, achievements, and upload the School Anthem audio.
+						</span>
+						<Button size="sm" asChild className="bg-amber-600 text-white hover:bg-amber-700">
+							<Link href="/school/heritage">
+								<Crown className="size-4" /> Set Up Heritage &amp; Anthem
+							</Link>
+						</Button>
+					</div>
+				) : (
+					<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+						<div className="space-y-2">
+							<div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+								Current Leadership
+							</div>
+							{(heritage.leadership || [])
+								.filter((l) => l.is_current)
+								.slice(0, 4)
+								.map((l) => (
+									<div
+										key={l.id}
+										className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2"
+									>
+										<div>
+											<div className="font-semibold text-sm">{l.full_name}</div>
+											<div className="text-xs text-muted-foreground">
+												{l.role_title}
+											</div>
+										</div>
+										<Badge variant="outline" className="tabular-nums text-[10px]">
+											{l.term_start || "Present"} – {l.term_end || "Present"}
+										</Badge>
+									</div>
+								))}
+						</div>
+						<div className="space-y-2">
+							<div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+								Featured Achievements
+							</div>
+							{(heritage.achievements || []).slice(0, 4).map((a) => (
+								<div
+									key={a.id}
+									className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+								>
+									<div className="flex min-w-0 items-center gap-2">
+										<Trophy className="size-3.5 shrink-0 text-amber-500" />
+										<span className="truncate font-medium text-sm">
+											{a.title}
+										</span>
+									</div>
+									<Badge variant="outline" className="shrink-0 tabular-nums text-[10px]">
+										{a.year_label}
+									</Badge>
+								</div>
+							))}
+						</div>
+					</div>
+				)}
+			</StudioSection>
 		</div>
 	);
 }
