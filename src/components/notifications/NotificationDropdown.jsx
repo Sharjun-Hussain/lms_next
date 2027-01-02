@@ -37,6 +37,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { toast } from "sonner";
+import { clearTabAlert, triggerTabAlert } from "@/lib/tab-alert";
 import useSWR from "swr";
 import css from "@/components/navigation/topbar.module.css";
 import { Button } from "@/components/ui/button";
@@ -306,7 +307,43 @@ export function NotificationDropdown({ session }) {
       }
     });
 
+    socket.on("conversation:message", (payload) => {
+      const msg = payload?.message;
+      const isInbound =
+        msg?.direction === "inbound" || payload?.direction === "inbound";
+      if (!isInbound || msg?.is_internal) return;
+      const activeInstId = session?.user?.active_institute_id;
+      if (
+        activeInstId &&
+        (msg?.institute_id || payload?.institute_id) &&
+        (msg?.institute_id || payload?.institute_id) !== activeInstId
+      ) {
+        return;
+      }
+      const tabHidden =
+        typeof document !== "undefined" &&
+        (document.hidden || !document.hasFocus());
+      const offInbox =
+        typeof window !== "undefined" &&
+        !window.location.pathname.startsWith("/communications");
+      if (tabHidden || offInbox) {
+        const sender = msg?.sender_name || payload?.contact_name || "New message";
+        triggerTabAlert(sender);
+      }
+    });
+
+    const handleReturn = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        clearTabAlert();
+      }
+    };
+    window.addEventListener("focus", handleReturn);
+    document.addEventListener("visibilitychange", handleReturn);
+
     return () => {
+      window.removeEventListener("focus", handleReturn);
+      document.removeEventListener("visibilitychange", handleReturn);
+      clearTabAlert();
       socket.disconnect();
       socketRef.current = null;
     };
